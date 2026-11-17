@@ -2616,6 +2616,28 @@ window.__ModuleLoader__.load({
 			return clicked;
 		}
 
+		/**
+		 * The chat binds useGroupAction to the member wrapper while it is hidden,
+		 * so a click on that wrapper is what opens the enclosing step group.
+		 */
+		function expandHiddenProcesses(turnNode, limit) {
+			const clicked = [];
+			try {
+				const hidden = Array.from(turnNode.querySelectorAll('[data-turn-process-hidden="true"]')).slice(0, limit);
+				for (const node of hidden) {
+					try {
+						node.click();
+						clicked.push('hidden-member');
+					} catch {
+						/* keep going */
+					}
+				}
+			} catch {
+				/* best effort */
+			}
+			return clicked;
+		}
+
 		async function ensureNodeVisible(node) {
 			for (let attempt = 0; attempt < 6; attempt += 1) {
 				if (node.getClientRects().length > 0) return true;
@@ -2719,9 +2741,10 @@ window.__ModuleLoader__.load({
 					if (turnExpansions < 3) {
 						const expandedGroups = expandTurnGroups(turnNode, 6);
 						const clickedHeaders = clickIconHeaders(turnNode, 3);
+						const clickedHidden = expandHiddenProcesses(turnNode, 3);
 						turnExpansions += 1;
-						record({ step: 'expand-attempt', expandedGroups, clickedHeaders, inventory: revealInventory(turnNode) });
-						if (expandedGroups.length > 0 || clickedHeaders.length > 0) {
+						record({ step: 'expand-attempt', expandedGroups, clickedHeaders, clickedHidden, inventory: revealInventory(turnNode) });
+						if (expandedGroups.length > 0 || clickedHeaders.length > 0 || clickedHidden.length > 0) {
 							await delay(300);
 							continue;
 						}
