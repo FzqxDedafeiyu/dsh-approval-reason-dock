@@ -1947,7 +1947,43 @@ window.__ModuleLoader__.load({
 			return "settingsNav";
 		}
 
+		/**
+		 * 0.4.0 SPIKE ONLY: probe the host half once per page load and store the
+		 * result in localStorage so the exporter can read it. Removed before release.
+		 */
+		function spikeProbe(ctx) {
+			try {
+				if (typeof window === "undefined" || spikeProbe.ran === true) return;
+				spikeProbe.ran = true;
+				const source = ctx !== undefined && ctx !== null ? ctx.uiSession?.current : undefined;
+				const binding = source !== undefined && source !== null && typeof source.getSnapshot === "function" ? source.getSnapshot() : undefined;
+				const sessionId = binding !== undefined && binding !== null && typeof binding.key === "string" ? binding.key : undefined;
+				window.setTimeout(async () => {
+					const out = { schema: 1, at: Date.now(), sessionId: sessionId ?? null, steps: [] };
+					const call = async (label, path) => {
+						try {
+							const response = await fetch(path, { credentials: "same-origin" });
+							out.steps.push({ label, status: response.status, body: (await response.text()).slice(0, 4000) });
+						} catch (error) {
+							out.steps.push({ label, error: String(error) });
+						}
+					};
+					await call("health", "/dsh-approval-reason-dock/health");
+					await call("sessions", "/dsh-approval-reason-dock/sessions?limit=3");
+					await call("log", `/dsh-approval-reason-dock/log?limit=5${sessionId === undefined ? "" : `&sessionId=${encodeURIComponent(sessionId)}`}`);
+					try {
+						localStorage.setItem("dsh-approval-reason-dock:spike:v1", JSON.stringify(out));
+					} catch {
+						/* storage may be unavailable */
+					}
+				}, 2500);
+			} catch {
+				/* never break the plugin for a probe */
+			}
+		}
+
 		function apply(ctx) {
+			spikeProbe(ctx);
 			ctx.effect(() => ctx.locale.register(NS, { zh, en }), "approval-reason-dock: dictionaries");
 			ctx.slots.inject("shell.overlay", () =>
 				ctx.slots.register(
