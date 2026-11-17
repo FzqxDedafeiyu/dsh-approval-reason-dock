@@ -2665,6 +2665,23 @@ window.__ModuleLoader__.load({
 		 * Locate the tool call that asked for this approval, open its disclosure,
 		 * and hold it in view while the conversation finishes its own scrolling.
 		 */
+		/** The shell can keep a background copy of a conversation; use the visible one. */
+		function findVisibleNode(selector) {
+			let fallback = null;
+			try {
+				for (const node of Array.from(document.querySelectorAll(selector))) {
+					if (fallback === null) fallback = node;
+					const rect = node.getBoundingClientRect();
+					if (rect.width === 0 && rect.height === 0) continue;
+					const scroller = node.closest('[data-conversation-scroll]');
+					if (scroller !== null && scroller.clientHeight > 0) return node;
+				}
+			} catch {
+				/* best effort */
+			}
+			return fallback;
+		}
+
 		/** Scroll one freshly queried node to the middle of the conversation. */
 		function centerOnce(selector) {
 			const node = document.querySelector(selector);
@@ -2751,7 +2768,7 @@ window.__ModuleLoader__.load({
 						return report.ok;
 					}
 				}
-				const turnNode = turnSelector === undefined ? null : document.querySelector(turnSelector);
+				const turnNode = turnSelector === undefined ? null : findVisibleNode(turnSelector);
 				if (turnNode !== null) {
 					await ensureNodeVisible(turnNode);
 					if (turnExpansions < 3) {
