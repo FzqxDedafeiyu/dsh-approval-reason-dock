@@ -2473,19 +2473,37 @@ window.__ModuleLoader__.load({
 			}
 		}
 
-		/** Open collapsed disclosure controls inside one node; aria-expanded is the safe signal. */
+		/**
+		 * Open the tool card: prefer explicit aria-expanded controls, then fall back
+		 * to its header button so a card without disclosure attributes still opens.
+		 */
 		function openDisclosures(root, limit) {
 			const clicked = [];
 			try {
 				const toggles = Array.from(root.querySelectorAll('[aria-expanded="false"]'));
 				for (const toggle of toggles) {
 					if (clicked.length >= limit) break;
-					if (toggle.closest('a') !== null) continue;
+					if (toggle.closest("a") !== null) continue;
 					try {
 						toggle.click();
-						clicked.push((toggle.textContent ?? '').trim().slice(0, 40));
+						clicked.push({ kind: "aria", label: (toggle.textContent ?? "").trim().slice(0, 40) });
 					} catch {
 						/* a stubborn control must not stop the jump */
+					}
+				}
+				if (clicked.length === 0) {
+					const candidates = Array.from(root.querySelectorAll('button, [role="button"], summary'));
+					for (const candidate of candidates) {
+						if (clicked.length >= 1) break;
+						if (candidate.closest("a") !== null) continue;
+						const label = (candidate.textContent ?? "").trim();
+						if (label.length > 120) continue;
+						try {
+							candidate.click();
+							clicked.push({ kind: "header", label: label.slice(0, 40) });
+						} catch {
+							/* clicking is best effort */
+						}
 					}
 				}
 			} catch {
@@ -2520,9 +2538,11 @@ window.__ModuleLoader__.load({
 			while (Date.now() < deadline) {
 				const callNode = callSelector === undefined ? null : document.querySelector(callSelector);
 				if (callNode !== null) {
-					openDisclosures(callNode.parentElement ?? callNode, 3);
+					const clicked = openDisclosures(callNode, 2);
+					await delay(120);
 					scrollNodeIntoView(callNode);
-					record({ step: 'call-found', text: (callNode.textContent ?? '').trim().slice(0, 80) });
+					const outline = Array.from(callNode.querySelectorAll('button, [role="button"], summary, [aria-expanded]')).slice(0, 8).map((element) => ({ tag: element.tagName.toLowerCase(), role: element.getAttribute('role') ?? undefined, expanded: element.getAttribute('aria-expanded') ?? undefined, label: (element.textContent ?? '').trim().slice(0, 30) }));
+					record({ step: 'call-found', clicked, outline, text: (callNode.textContent ?? '').trim().slice(0, 80) });
 					report.ok = true;
 					report.how = 'call';
 					return true;
@@ -2576,6 +2596,7 @@ window.__ModuleLoader__.load({
 			if (typeof logTabOpener === "function") {
 				try {
 					logTabOpener();
+					if (getLogWindowState().open === true) setLogWindowState({ open: false });
 					return "sidebar";
 				} catch {
 					/* fall through to the window */

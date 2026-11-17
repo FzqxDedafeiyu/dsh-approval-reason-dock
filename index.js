@@ -662,6 +662,7 @@ function projectEntry(entry) {
 function projectTreeNode(entry) {
   return {
     approvalId: entry.approvalId,
+    callId: entry.callId,
     toolName: entry.toolName,
     outcome: entry.outcome,
     outcomeLabel: entry.outcomeLabel,
