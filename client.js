@@ -2763,8 +2763,34 @@ window.__ModuleLoader__.load({
 						const settled = await centerNode(callSelector, 2500);
 						record({ step: 'call-settled', samples: settled.samples, last: settled.last });
 						report.ok = settled.last.inView === true;
-						report.ok = centered.last.inView === true;
 						report.how = 'call';
+						try {
+							const copies = Array.from(document.querySelectorAll(callSelector)).map((element) => {
+								const rect = element.getBoundingClientRect();
+								const scroller = element.closest('[data-conversation-scroll]');
+								const scrollerRect = scroller === null ? null : scroller.getBoundingClientRect();
+								return {
+									rects: element.getClientRects().length,
+									top: Math.round(rect.top),
+									bottom: Math.round(rect.bottom),
+									visible: element.offsetParent !== null,
+									scrollerHeight: scroller === null ? null : scroller.clientHeight,
+									scrollerTop: scrollerRect === null ? null : Math.round(scrollerRect.top),
+									inThisScroller: scrollerRect === null ? null : rect.top >= scrollerRect.top - 4 && rect.bottom <= scrollerRect.bottom + 4,
+								};
+							});
+							const scrollers = Array.from(document.querySelectorAll('[data-conversation-scroll]')).map((element) => ({
+								clientHeight: element.clientHeight,
+								scrollHeight: element.scrollHeight,
+								top: Math.round(element.getBoundingClientRect().top),
+								visible: element.getClientRects().length > 0,
+							}));
+							record({ step: 'copies', copies, scrollers });
+						} catch (error) {
+							record({ step: 'copies-error', message: String(error) });
+						}
+						await delay(1500);
+						record({ step: 'drift', later: centerOnce(callSelector) });
 						return report.ok;
 					}
 				}
