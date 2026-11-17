@@ -3125,56 +3125,61 @@ window.__ModuleLoader__.load({
 			 * using the built-in window instead.
 			 */
 			try {
-				recordSidebarStep({ step: "apply", hasInject: typeof ctx.inject, hasTabs: typeof ctx.sidebarRightTabs, hasRight: typeof ctx.sidebarRight });
-				if (typeof ctx.inject === "function")
-					ctx.inject(["sidebarRightTabs", "sidebarRight"], (scoped) => {
-						recordSidebarStep({ step: "injected", tabs: typeof scoped.sidebarRightTabs, right: typeof scoped.sidebarRight, slots: typeof ctx.slots });
+				recordSidebarStep({ step: "apply", build: "r5", hasInject: typeof ctx.inject, hasTabs: typeof ctx.sidebarRightTabs, hasRight: typeof ctx.sidebarRight, slots: typeof ctx.slots });
+				if (ctx.sidebarRightTabs !== undefined && ctx.sidebarRightTabs !== null && typeof ctx.sidebarRightTabs.register === "function") {
+					const translate = (() => {
 						try {
-							const translate = (() => {
+							return ctx.locale.bind(NS);
+						} catch {
+							return undefined;
+						}
+					})();
+					const label = translate === undefined ? "审批日志" : translate("hostLogWindowTitle");
+					ctx.effect(
+						() => ctx.sidebarRightTabs.register({ id: LOG_TAB_ID, kind: LOG_TAB_KIND, title: () => label, keepMounted: true }),
+						"approval-reason-dock: log tab type",
+					);
+					recordSidebarStep({ step: "registered" });
+					ctx.slots.inject("sidebar.right.pane.tab", () =>
+						ctx.slots.register(
+							{
+								name: "sidebar.right.pane.tab",
+								key: LOG_TAB_ID,
+								locale: NS,
+								inject: () => ({ uiSession: ctx.uiSession, uiWorkspace: ctx.uiWorkspace }),
+							},
+							LogTabBody,
+						),
+					);
+					recordSidebarStep({ step: "body-registered" });
+					setLogTabOpener(() => {
+						try {
+							const binding = (() => {
 								try {
-									return ctx.locale.bind(NS);
+									const current = ctx.uiSession === undefined || ctx.uiSession === null ? undefined : ctx.uiSession.current;
+									const snapshot = current !== undefined && current !== null && typeof current.getSnapshot === "function" ? current.getSnapshot() : undefined;
+									return snapshot !== undefined && snapshot !== null && typeof snapshot.key === "string" ? snapshot.key : undefined;
 								} catch {
 									return undefined;
 								}
 							})();
-							const label = translate === undefined ? "\u5ba1\u6279\u65e5\u5fd7" : translate("hostLogWindowTitle");
-							scoped.effect(
-								() => scoped.sidebarRightTabs.register({ id: LOG_TAB_ID, kind: LOG_TAB_KIND, title: label, keepMounted: true }),
-								"approval-reason-dock: log tab type",
-							);
-							recordSidebarStep({ step: "registered" });
-							ctx.slots.inject("sidebar.right.pane.tab", () =>
-								ctx.slots.register(
-									{
-										name: "sidebar.right.pane.tab",
-										key: LOG_TAB_ID,
-										locale: NS,
-										inject: () => ({ uiSession: ctx.uiSession, uiWorkspace: ctx.uiWorkspace }),
-									},
-									LogTabBody,
-								),
-							);
-							recordSidebarStep({ step: "body-registered" });
-							setLogTabOpener(() => {
-								try {
-									const result = scoped.sidebarRight.openTab(LOG_TAB_KIND);
-									recordSidebarStep({ step: "openTab-called", pending: result !== null && typeof result === "object" && typeof result.then === "function" });
-									if (result !== null && typeof result === "object" && typeof result.then === "function") {
-										result.then(() => recordSidebarStep({ step: "openTab-ok" })).catch((error) => recordSidebarStep({ step: "openTab-rejected", message: String(error) }));
-									}
-								} catch (error) {
-									recordSidebarStep({ step: "openTab-error", message: String(error) });
-									throw error;
-								}
-							});
+							recordSidebarStep({ step: "openTab-start", sessionId: binding ?? null, hasOpenTabIn: typeof ctx.sidebarRight.openTabIn });
+							const result = binding !== undefined && typeof ctx.sidebarRight.openTabIn === "function" ? ctx.sidebarRight.openTabIn(binding, LOG_TAB_KIND) : ctx.sidebarRight.openTab(LOG_TAB_KIND);
+							recordSidebarStep({ step: "openTab-called", pending: result !== null && typeof result === "object" && typeof result.then === "function" });
+							if (result !== null && typeof result === "object" && typeof result.then === "function") {
+								result.then(() => recordSidebarStep({ step: "openTab-ok" })).catch((error) => recordSidebarStep({ step: "openTab-rejected", message: String(error) }));
+							}
 						} catch (error) {
-							recordSidebarStep({ step: "register-error", message: String(error) });
-							console.warn("[dsh-approval-reason-dock] sidebar log tab unavailable:", error);
+							recordSidebarStep({ step: "openTab-error", message: String(error) });
+							throw error;
 						}
 					});
+				} else {
+					recordSidebarStep({ step: "no-tabs-service", tabs: typeof ctx.sidebarRightTabs });
+				}
 			} catch (error) {
-				recordSidebarStep({ step: "inject-error", message: String(error) });
-				console.warn("[dsh-approval-reason-dock] sidebar services unavailable:", error);
+				recordSidebarStep({ step: "register-error", message: String(error) });
+				console.warn("[dsh-approval-reason-dock] sidebar log tab unavailable:", error);
 			}
 			ctx.slots.inject("shell.overlay", () =>
 				ctx.slots.register(
@@ -3207,7 +3212,7 @@ window.__ModuleLoader__.load({
 		// Client SERVICE names, not package names. Cordis matches dotted paths:
 		// "remote" grants ctx.remote, "remote.session" grants ctx.remote.session
 		// (prompt lives there), and "uiSession" grants ctx.uiSession.
-		exports.inject = ["slots", "locale", "remote", "remote.session", "uiSession", "uiWorkspace"];
+		exports.inject = ["slots", "locale", "remote", "remote.session", "uiSession", "uiWorkspace", "sidebarRight", "sidebarRightTabs"];
 		/* Test-only surface: the sandbox harness drives these without a browser. */
 		exports.__internals = {
 			normalizeReason,

@@ -118,7 +118,7 @@ const requireShim = (name) => {
 };
 const bundle = registered.factory(requireShim);
 check("bundle exports apply", typeof bundle.apply === "function");
-equal("bundle inject", bundle.inject, ["slots", "locale", "remote", "remote.session", "uiSession", "uiWorkspace"]);
+equal("bundle inject", bundle.inject, ["slots", "locale", "remote", "remote.session", "uiSession", "uiWorkspace", "sidebarRight", "sidebarRightTabs"]);
 
 const internals = bundle.__internals;
 check("internals exported for the harness", internals !== undefined && typeof internals.deliverReason === "function");
