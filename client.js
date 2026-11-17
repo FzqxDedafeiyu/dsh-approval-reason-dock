@@ -2559,9 +2559,9 @@ window.__ModuleLoader__.load({
 		function expandTurnGroups(turnNode, limit) {
 			const clicked = [];
 			try {
-				const seats = Array.from(turnNode.querySelectorAll('[data-chat-group-key]')).slice(0, limit);
+				const seats = Array.from(turnNode.querySelectorAll('[data-step-process]')).slice(0, limit);
 				for (const seat of seats) {
-					const toggle = seat.querySelector('button, [role="button"], summary');
+					const toggle = seat.querySelector('button[aria-expanded="false"], [role="button"][aria-expanded="false"]');
 					if (toggle === null || toggle.closest("a") !== null) continue;
 					try {
 						toggle.click();
@@ -2751,7 +2751,7 @@ window.__ModuleLoader__.load({
 					await ensureNodeVisible(turnNode);
 					if (turnExpansions < 3) {
 						const expandedGroups = expandTurnGroups(turnNode, 6);
-						const clickedHeaders = clickIconHeaders(turnNode, 3);
+						const clickedHeaders = [];
 						const clickedHidden = expandHiddenProcesses(turnNode, 3);
 						turnExpansions += 1;
 						record({ step: 'expand-attempt', expandedGroups, clickedHeaders, clickedHidden, inventory: revealInventory(turnNode) });
