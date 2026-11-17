@@ -1,0 +1,265 @@
+/**
+ * Host-half checks for dsh-approval-reason-dock.
+ *
+ * Builds real zstd session-log fixtures in a temporary DSH home, then drives
+ * the exported internals and the registered HTTP routes with a fake Cordis
+ * context. Imported by `test/harness.mjs`; can also run on its own:
+ *
+ *   node test/host-checks.mjs
+ */
+
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import zlib from "node:zlib";
+
+const MAGIC = Buffer.from([0x28, 0xb5, 0x2f, 0xfd]);
+
+const zstdAvailable = typeof zlib.zstdCompressSync === "function" && typeof zlib.zstdDecompressSync === "function";
+
+function encodeFrames(text) {
+  const middle = Math.max(1, Math.floor(text.length / 2));
+  return Buffer.concat([zlib.zstdCompressSync(Buffer.from(text.slice(0, middle))), zlib.zstdCompressSync(Buffer.from(text.slice(middle)))]);
+}
+
+function fixtureEvents() {
+  return [
+    { type: "session", version: 4, id: "session-test", createdAt: 1000, cwd: "/tmp/ws" },
+    { type: "session/title", time: 1001, data: { title: "测试会话" } },
+    { type: "turn/start", time: 1002, data: { turn: 1 } },
+    { type: "user/message", time: 1003, data: { source: { kind: "user" }, content: [{ type: "text", text: "跑一下命令" }] } },
+    {
+      type: "assistant/message",
+      time: 1004,
+      data: {
+        message: {
+          content: [
+            { type: "text", text: "我来跑" },
+            { type: "tool-call", id: "call_1", name: "pwsh", arguments: JSON.stringify({ command: "$ErrorActionPreference = 'Stop'\nGet-ChildItem D:\\tmp" }) },
+          ],
+        },
+      },
+    },
+    { type: "approval/asked", time: 1005, data: { id: "ap_1", toolName: "pwsh", callId: "call_1", reason: "escalate sandbox to danger-full-access: 需要写工作区外" } },
+    { type: "agent/inbox/spliced", time: 1006, data: { inserted: [{ role: "user", content: [{ type: "text", text: "（审批同意说明）顺便看看大小" }] }] } },
+    { type: "approval/decided", time: 1007, data: { id: "ap_1", outcome: "allowed-once" } },
+    { type: "tool/result", time: 1008, data: { meta: { operation: "PWsh", path: "D:\\tmp" }, message: { source: { callId: "call_1" }, isError: false, content: [{ type: "text", text: "file list ok" }] } } },
+    { type: "assistant/message", time: 1009, data: { message: { content: [{ type: "text", text: "跑完了，一切正常。" }] } } },
+    { type: "turn/end", time: 1010, data: { reason: { kind: "completed" } } },
+    { type: "turn/start", time: 1100, data: { turn: 2 } },
+    { type: "user/message", time: 1101, data: { source: { kind: "user" }, content: [{ type: "text", text: "删掉这个文件" }] } },
+    {
+      type: "assistant/message",
+      time: 1102,
+      data: { message: { content: [{ type: "tool-call", id: "call_2", name: "pwsh", arguments: JSON.stringify({ command: "Remove-Item D:\\tmp\\a.txt" }) }] } },
+    },
+    { type: "approval/asked", time: 1103, data: { id: "ap_2", toolName: "pwsh", callId: "call_2", reason: 'Auto review denied tool "pwsh": 危险操作' } },
+    { type: "approval/decided", time: 1104, data: { id: "ap_2", outcome: "rejected" } },
+    { type: "user/message", time: 1105, data: { source: { kind: "user" }, content: [{ type: "text", text: "（审批拒绝理由）这个文件还要用" }] } },
+    { type: "assistant/message", time: 1106, data: { message: { content: [{ type: "text", text: "好，那就不删。" }] } } },
+    { type: "turn/end", time: 1107, data: { reason: { kind: "completed" } } },
+  ];
+}
+
+function writeLog(home, workspace, sessionId, { version = 4, events = fixtureEvents(), corruptTail = false } = {}) {
+  const directory = path.join(home, "sessions", workspace, sessionId);
+  fs.mkdirSync(directory, { recursive: true });
+  const lines = events.map((event) => JSON.stringify(event)).join("\n") + "\n";
+  const frames = encodeFrames(lines);
+  const buffer = corruptTail ? Buffer.concat([frames, MAGIC, Buffer.from("not a zstd frame")]) : frames;
+  const file = path.join(directory, version === 4 ? "session.v4.jsonl.zstd" : `session.v${version}.jsonl.zstd`);
+  fs.writeFileSync(file, buffer);
+  return file;
+}
+
+function makeRes() {
+  return {
+    statusCode: undefined,
+    body: undefined,
+    headers: undefined,
+    writeHead(code, headers) {
+      this.statusCode = code;
+      this.headers = headers;
+    },
+    end(text) {
+      this.body = text;
+    },
+  };
+}
+
+function buildRoutes(host) {
+  const routes = new Map();
+  host.apply({
+    inject: (_deps, callback) => {
+      callback({
+        connection: { requestRejection: (req) => (req.headers["x-test-auth"] === "ok" ? undefined : 401) },
+        effect: (fn) => {
+          fn();
+          return () => {};
+        },
+        webServer: {
+          register: (route) => {
+            routes.set(route.path, route.handler);
+            return () => {};
+          },
+        },
+      });
+    },
+  });
+  return routes;
+}
+
+function call(routes, pathname, query, { auth = true, method = "GET" } = {}) {
+  const handler = routes.get(pathname);
+  if (handler === undefined) throw new Error(`route not registered: ${pathname}`);
+  const res = makeRes();
+  handler({ method, url: `${pathname}${query ?? ""}`, headers: auth ? { "x-test-auth": "ok" } : {} }, res);
+  let body;
+  try {
+    body = res.body === undefined ? undefined : JSON.parse(res.body);
+  } catch {
+    body = res.body;
+  }
+  return { status: res.statusCode, body };
+}
+
+export async function runHostChecks({ check, equal }) {
+  if (!zstdAvailable) {
+    check("host checks skipped (this Node build has no zlib zstd)", true);
+    return;
+  }
+
+  const host = await import("../index.js");
+  const internals = host.__internals;
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "ard-host-"));
+  const previousHome = process.env.DSH_HOME;
+  process.env.DSH_HOME = root;
+
+  try {
+    writeLog(root, "ws-a", "session-test");
+    writeLog(root, "ws-a", "session-v3", { version: 3, events: [{ type: "session", version: 3, id: "session-v3", createdAt: 900 }] });
+    writeLog(root, "ws-b", "session-corrupt", { corruptTail: true });
+
+    /* ---- pure decoding ---- */
+    internals.resetCache();
+    const located = internals.findSessionFile("session-test");
+    check("findSessionFile resolves the v4 log", located.error === undefined && located.file.endsWith("session.v4.jsonl.zstd"), JSON.stringify(located));
+    const foundV3 = internals.findSessionFile("session-v3");
+    check("findSessionFile reports the stored version", foundV3.version === 3, JSON.stringify(foundV3));
+    check("findSessionFile rejects unknown ids without touching the disk", internals.findSessionFile("session-missing").error === "session-not-found");
+
+    const decoded = internals.decodeEvents(located.file);
+    equal("decodeEvents splits both frames", decoded.frames, 2);
+    equal("decodeEvents parses every event", decoded.events.length, fixtureEvents().length);
+    equal("decodeEvents reports no bad frames", decoded.badFrames, 0);
+    equal("decodeEvents reports no parse errors", decoded.parseErrors, 0);
+
+    const corruptDecoded = internals.decodeEvents(internals.findSessionFile("session-corrupt").file);
+    equal("decodeEvents skips an unreadable tail frame", corruptDecoded.badFrames, 1);
+    equal("decodeEvents keeps the readable frames", corruptDecoded.events.length, fixtureEvents().length);
+
+    const session = internals.buildSession(decoded.events, { version: 4, size: decoded.bytes });
+    equal("session title comes from session/title", session.session.title, "测试会话");
+    equal("session counts two turns", session.totals.turns, 2);
+    equal("session counts two approvals", session.totals.approvals, 2);
+    equal("session counts one allowed approval", session.totals.allowed, 1);
+    equal("session counts one rejected approval", session.totals.rejected, 1);
+    equal("session attaches both notes", session.totals.notes, 2);
+
+    const [first, second] = session.approvals;
+    equal("operation summary skips the PowerShell boilerplate", first.operation.summary, "执行命令：Get-ChildItem D:\\tmp");
+    equal("sandbox escalation is classified", first.cause.kind, "sandbox-escalation");
+    equal("escalation detail keeps the justification", first.cause.detail, "需要写工作区外");
+    equal("tool meta drives the result preview", first.result.preview, "PWsh D:\\tmp");
+    equal("allowed approval is marked executed", first.result.status, "已执行");
+    equal("pre-decision note is attached", first.note, "顺便看看大小");
+    equal("pre-decision delivery is recorded", first.noteDelivery, "pre-decision");
+
+    equal("auto-review reason is classified", second.cause.kind, "auto-review-denial");
+    equal("rejected approval is marked not executed", second.result.status, "未执行");
+    equal("post-decision note is attached", second.note, "这个文件还要用");
+    equal("post-decision delivery is recorded", second.noteDelivery, "post-decision");
+    equal("entries carry the readable title", second.title.startsWith("拒绝执行："), true);
+
+    equal("turn 1 keeps its user message", session.turns[0].userMessages[0].text, "跑一下命令");
+    equal("turn 1 final reply is the last assistant text", session.turns[0].finalReply.text, "跑完了，一切正常。");
+    equal("turn 2 final reply is the last assistant text", session.turns[1].finalReply.text, "好，那就不删。");
+
+    const summary = internals.summarizeOperation("pwsh", { command: "$ErrorActionPreference='Stop'\nGet-ChildItem" });
+    equal("summarizeOperation strips assignment lines", summary.summary, "执行命令：Get-ChildItem");
+
+    /* ---- cache ---- */
+    internals.resetCache();
+    const cachedFirst = internals.loadSession({ file: located.file, version: 4, size: 1 });
+    const cachedSecond = internals.loadSession({ file: located.file, version: 4, size: 1 });
+    check("unchanged files are served from cache", cachedFirst === cachedSecond);
+
+    /* ---- routes ---- */
+    internals.resetCache();
+    const routes = buildRoutes(host);
+
+    equal("sessions route requires browser auth", call(routes, "/dsh-approval-reason-dock/sessions", "", { auth: false }).status, 401);
+    equal("log route requires browser auth", call(routes, "/dsh-approval-reason-dock/log", "?sessionId=session-test", { auth: false }).status, 401);
+    equal("non-GET methods are rejected", call(routes, "/dsh-approval-reason-dock/log", "?sessionId=session-test", { method: "POST" }).status, 405);
+    equal("path traversal in sessionId is rejected", call(routes, "/dsh-approval-reason-dock/log", "?sessionId=..%2F..%2Fsecret").status, 400);
+    equal("unknown sessions answer 404", call(routes, "/dsh-approval-reason-dock/log", "?sessionId=session-missing").status, 404);
+
+    const listed = call(routes, "/dsh-approval-reason-dock/sessions", "?limit=10");
+    equal("sessions route lists every log", listed.body.total, 3);
+    equal("sessions route resolves the title from the first frame", listed.body.sessions.find((entry) => entry.id === "session-test")?.title, "测试会话");
+    check("sessions route is newest first", listed.body.sessions[0].mtimeMs >= listed.body.sessions[1].mtimeMs);
+
+    const logPage = call(routes, "/dsh-approval-reason-dock/log", "?sessionId=session-test&limit=1");
+    equal("log route reports the totals", logPage.body.totals.approvals, 2);
+    equal("log route pages the entries", logPage.body.entries.length, 1);
+    equal("log route reports more pages", logPage.body.page.hasMore, true);
+    equal("log route marks full fidelity", logPage.body.fidelity, "full");
+    equal("log entries expose the readable title", logPage.body.entries[0].title.startsWith("允许执行："), true);
+
+    const secondPage = call(routes, "/dsh-approval-reason-dock/log", "?sessionId=session-test&limit=1&offset=1");
+    equal("log route honours the offset", secondPage.body.entries[0].approvalId, "ap_2");
+    equal("log route reports the last page", secondPage.body.page.hasMore, false);
+
+    const tree = call(routes, "/dsh-approval-reason-dock/tree", "?sessionId=session-test");
+    equal("tree route returns both turns", tree.body.turns.length, 2);
+    equal("tree nodes carry the approval outcome", tree.body.turns[0].approvals[0].outcome, "allowed-once");
+    equal("tree route reports no auto turns", tree.body.autoTurns.length, 0);
+
+    const detail = call(routes, "/dsh-approval-reason-dock/detail", "?sessionId=session-test&approvalId=ap_1");
+    equal("detail route returns the full reason", detail.body.entry.reason, "escalate sandbox to danger-full-access: 需要写工作区外");
+    equal("detail route keeps the command", detail.body.entry.operation.command.includes("Get-ChildItem"), true);
+    equal("detail route rejects unknown approvals", call(routes, "/dsh-approval-reason-dock/detail", "?sessionId=session-test&approvalId=ap_missing").status, 404);
+
+    const unsupported = call(routes, "/dsh-approval-reason-dock/log", "?sessionId=session-v3");
+    equal("unsupported session versions degrade", unsupported.body.unsupported, true);
+    equal("unsupported sessions report the version", unsupported.body.version, 3);
+  } finally {
+    if (previousHome === undefined) delete process.env.DSH_HOME;
+    else process.env.DSH_HOME = previousHome;
+    internals.resetCache();
+    try {
+      fs.rmSync(root, { recursive: true, force: true });
+    } catch {
+      /* the OS cleans the temp dir */
+    }
+  }
+}
+
+if (process.argv[1] !== undefined && process.argv[1].endsWith("host-checks.mjs")) {
+  let checks = 0;
+  let failures = 0;
+  const check = (name, condition, detail) => {
+    checks += 1;
+    if (condition) console.log(`  ok    ${name}`);
+    else {
+      failures += 1;
+      console.log(`  FAIL  ${name}${detail === undefined ? "" : ` — ${detail}`}`);
+    }
+  };
+  const equal = (name, actual, expected) => {
+    check(name, JSON.stringify(actual) === JSON.stringify(expected), `actual=${JSON.stringify(actual)} expected=${JSON.stringify(expected)}`);
+  };
+  await runHostChecks({ check, equal });
+  console.log(`\n${checks - failures}/${checks} host checks passed`);
+  if (failures > 0) process.exitCode = 1;
+}

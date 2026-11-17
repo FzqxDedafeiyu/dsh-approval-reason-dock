@@ -16,6 +16,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import TestRenderer from "react-test-renderer";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { runHostChecks } from "./host-checks.mjs";
 
 const act = TestRenderer.act;
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -117,7 +118,7 @@ const requireShim = (name) => {
 };
 const bundle = registered.factory(requireShim);
 check("bundle exports apply", typeof bundle.apply === "function");
-equal("bundle inject", bundle.inject, ["slots", "locale", "remote", "remote.session", "uiSession"]);
+equal("bundle inject", bundle.inject, ["slots", "locale", "remote", "remote.session", "uiSession", "uiWorkspace"]);
 
 const internals = bundle.__internals;
 check("internals exported for the harness", internals !== undefined && typeof internals.deliverReason === "function");
@@ -206,6 +207,57 @@ const expectedKeys = [
   "logReasonPrefix",
   "logSession",
   "logExportFailed",
+  // 0.4.0 complete approval log (host half, read-only)
+  "hostLogLabel",
+  "hostLogDesc",
+  "hostLogRiskOn",
+  "hostLogRiskOff",
+  "hostLogBadgeFull",
+  "hostLogBadgePartial",
+  "hostLogRefresh",
+  "hostLogSession",
+  "hostLogViewTree",
+  "hostLogViewList",
+  "hostLogSearch",
+  "hostLogMatches",
+  "hostLogEmpty",
+  "hostLogLoading",
+  "hostLogFailed",
+  "hostLogUnsupported",
+  "hostLogDisabledHint",
+  "hostLogExportHtml",
+  "hostLogExportJson",
+  "hostLogCopySession",
+  "hostLogCopied",
+  "hostLogCopyFailed",
+  "hostLogOpenSession",
+  "hostLogCopySnippet",
+  "hostLogSnippetHint",
+  "hostLogDetail",
+  "hostLogHideDetail",
+  "hostLogReason",
+  "hostLogNote",
+  "hostLogCommand",
+  "hostLogResult",
+  "hostLogTurn",
+  "hostLogTurnAuto",
+  "hostLogFinalReply",
+  "hostLogUser",
+  "hostLogTotal",
+  "hostLogTruncated",
+  "hostLogLocate",
+  "hostLogLocated",
+  "hostLogPollHint",
+  "hostLogNoSession",
+  "hostLogPartialNote",
+  "hostLogExportTitle",
+  "hostLogExportHint",
+  "logExportHtmlFailed",
+  "hostLogWindowTitle",
+  "hostLogClose",
+  "hostLogOpenWindow",
+  "hostLogWindowHint",
+  "hostLogFilterNote",
   // 0.3.0 update check
   "updateCheckLabel",
   "updateCheckDesc",
@@ -1043,19 +1095,21 @@ console.log("settings section");
   includes("settings section shows the approval-log risk copy", zhSettingsText, "不上传");
   includes("settings section shows the update-check label", zhSettingsText, "检查新版本");
   includes("settings section shows the update-disabled hint", zhSettingsText, "不会联网检查");
+  includes("settings section shows the complete-log label", zhSettingsText, "完整审批日志");
+  includes("settings section shows the complete-log disabled hint", zhSettingsText, "开启「完整审批日志」后可按会话查看。");
   includes("settings section shows the default note", zhSettingsText, "0.2.0 两项与送达提醒默认开启");
   check("settings section hides the log panel while logging is off", !zhSettingsText.includes("暂无记录") && !zhSettingsText.includes("导出 JSON"));
   const zhInputs = zhSettings.root.findAllByType("input");
   const zhCheckboxes = zhInputs.filter((node) => node.props.type === "checkbox");
-  equal("settings section renders five checkboxes", zhCheckboxes.length, 5);
-  equal("settings section renders one duration input", zhInputs.length, 6);
+  equal("settings section renders six checkboxes", zhCheckboxes.length, 6);
+  equal("settings section renders one duration input", zhInputs.length, 7);
   check(
     "0.2.0 switches and delivered notices default to checked",
     zhCheckboxes[0]?.props.checked === true && zhCheckboxes[1]?.props.checked === true && zhCheckboxes[2]?.props.checked === true,
   );
   check(
     "approval log and update check default to unchecked",
-    zhCheckboxes[3]?.props.checked === false && zhCheckboxes[4]?.props.checked === false,
+    zhCheckboxes[3]?.props.checked === false && zhCheckboxes[4]?.props.checked === false && zhCheckboxes[5]?.props.checked === false,
   );
   equal("allow-note checkbox aria label", zhCheckboxes[0]?.props["aria-label"], "允许时带话 开关");
   equal("confirmation checkbox aria label", zhCheckboxes[1]?.props["aria-label"], "允许二次确认 开关");
@@ -1063,7 +1117,8 @@ console.log("settings section");
   equal("duration input starts at 3 seconds", zhInputs[3]?.props.value, "3");
   equal("duration input is enabled while notices are on", zhInputs[3]?.props.disabled, false);
   equal("approval-log checkbox aria label", zhCheckboxes[3]?.props["aria-label"], "审批日志 开关");
-  equal("update-check checkbox aria label", zhCheckboxes[4]?.props["aria-label"], "检查新版本 开关");
+  equal("host-log checkbox aria label", zhCheckboxes[4]?.props["aria-label"], "完整审批日志（只读宿主会话） 开关");
+  equal("update-check checkbox aria label", zhCheckboxes[5]?.props["aria-label"], "检查新版本 开关");
 
   let enSettings;
   act(() => {
@@ -1768,7 +1823,9 @@ console.log("wiring");
   equal("settings section locale namespace", settingsEntry?.options?.locale, "approval-reason-dock");
   equal("settings section component", settingsEntry?.component, internals.SettingsSection);
   equal("settings nav label is localized", settingsEntry?.options?.label?.(), "审批说明浮层");
-  equal("settings section inject is empty", settingsEntry?.options?.inject?.(), {});
+  const settingsInjected = settingsEntry?.options?.inject?.();
+  equal("settings section inject exposes the session seat", settingsInjected?.uiSession, ctx.uiSession);
+  check("settings section inject reserves the workspace seat", settingsInjected !== undefined && "uiWorkspace" in settingsInjected);
 }
 
 {
@@ -1818,6 +1875,179 @@ console.log("wiring");
   const throwingEntry = throwingRegistrations.find((entry) => entry.options?.name === "settings.section");
   equal("settings nav label survives a broken locale seat", throwingEntry?.options?.label?.(), "settingsNav");
 }
+
+/* ------------------------------------------------------- host half (0.4.0) */
+
+/* ------------------------------------------------ 0.4.0 complete log UI */
+
+{
+	equal("host url keeps the route and query", internals.hostUrl("log", { sessionId: "s1", limit: 5 }), "/dsh-approval-reason-dock/log?sessionId=s1&limit=5");
+	equal("host url omits undefined params", internals.hostUrl("sessions", { limit: undefined }), "/dsh-approval-reason-dock/sessions");
+
+	const sample = {
+		approvalId: "ap-1",
+		toolName: "pwsh",
+		turn: 2,
+		outcome: "rejected",
+		outcomeLabel: "拒绝",
+		title: "拒绝执行：执行命令：Remove-Item D:\\tmp\\a.txt",
+		cause: { kind: "sandbox-escalation", label: "权限升级 → danger-full-access", detail: "需要写工作区外的备份目录" },
+		operation: { tool: "pwsh", summary: "执行命令：Remove-Item D:\\tmp\\a.txt", command: "Remove-Item D:\\tmp\\a.txt" },
+		result: { status: "未执行", preview: "", length: 0, long: false },
+		note: undefined,
+		latencyMs: 1234,
+	};
+
+	check("entry search matches the reason detail", internals.hostEntryMatches(sample, "备份"));
+	check("entry search matches the command", internals.hostEntryMatches(sample, "REMOVE-ITEM"));
+	check("entry search matches the readable title", internals.hostEntryMatches(sample, "拒绝执行"));
+	check("entry search stays case-insensitive", internals.hostEntryMatches(sample, "danger-full-access"));
+	check("entry search rejects a miss", internals.hostEntryMatches(sample, "完全不存在") === false);
+	check("entry search treats an empty query as a match", internals.hostEntryMatches(sample, "") && internals.hostEntryMatches(sample, "   "));
+
+	check("filter keeps a rejected entry", internals.hostEntryPassesFilter(sample, "rejected"));
+	check("filter drops a rejected entry from allowed", internals.hostEntryPassesFilter(sample, "allowed") === false);
+	check("filter keeps entries without notes out of the note filter", internals.hostEntryPassesFilter(sample, "note") === false);
+	check("all filter keeps everything", internals.hostEntryPassesFilter(sample, "all"));
+
+	const turnSample = { turn: 1, userMessages: [{ text: "帮我跑一下命令" }], finalReply: { text: "跑完了" }, approvals: [sample] };
+	check("turn search matches a user message", internals.hostTurnMatches(turnSample, "帮我跑"));
+	check("turn search matches the final reply", internals.hostTurnMatches(turnSample, "跑完了"));
+	check("turn search matches a nested approval", internals.hostTurnMatches(turnSample, "拒绝执行"));
+	check("turn search rejects a miss", internals.hostTurnMatches(turnSample, "不存在") === false);
+
+	equal("snippet prefers the note", internals.pickSearchSnippet({ ...sample, note: "顺便看看大小" }), "顺便看看大小");
+	equal("snippet falls back to the cause detail", internals.pickSearchSnippet(sample), "需要写工作区外的备份目录");
+	equal(
+		"snippet falls back to the command",
+		internals.pickSearchSnippet({ ...sample, cause: { kind: "other", label: "审批原因", detail: "短" } }),
+		"Remove-Item D:\\tmp\\a.txt",
+	);
+	equal(
+		"snippet falls back to the summary",
+		internals.pickSearchSnippet({ title: "t", cause: { detail: "" }, operation: { summary: "执行命令：dir" } }),
+		"执行命令：dir",
+	);
+
+	equal("latency renders milliseconds", internals.formatLatency(850), "850 ms");
+	equal("latency renders seconds with one decimal", internals.formatLatency(1234), "1.2 s");
+	equal("latency renders long runs in whole seconds", internals.formatLatency(90000), "90 s");
+	equal("latency ignores unknowns", internals.formatLatency(undefined), "");
+
+	const exported = JSON.parse(internals.formatHostLogExport({ session: { id: "s1" }, totals: { approvals: 1 }, entries: [sample], turns: [turnSample] }, 1700000000000));
+	equal("json export is schema 1", exported.schema, 1);
+	equal("json export marks the host source", exported.source, "host");
+	equal("json export keeps entries", exported.entries.length, 1);
+	equal("json export keeps turns", exported.turns.length, 1);
+	equal("json export stamps a time", exported.exportedAt, new Date(1700000000000).toISOString());
+
+	const html = internals.buildHtmlExport({
+		session: { id: "s1", title: "<b>话题</b>", cwd: "D:\\日常" },
+		totals: { approvals: 1, turns: 1, tools: 2 },
+		entries: [sample],
+		turns: [turnSample],
+		labels: { title: "审批日志", all: "全部", rejected: "拒绝", search: "搜索", turn: "第 {turn} 轮", approvals: "审批清单" },
+	});
+	check("html export embeds the data", html.includes("ap-1") && html.includes("DATA = "));
+	check("html export ships a script", html.includes("<script>") && html.includes("function applyFilter"));
+	check("html export needs no network", html.includes("http://") === false && html.includes("https://") === false);
+	check("html export escapes the session title", html.includes("&lt;b&gt;话题&lt;/b&gt;"));
+	check("html export anchors approvals", html.includes("'ap-'+e.approvalId"));
+
+	equal("complete log defaults to off", internals.getSettings().hostLog, false);
+	equal("complete log setting round-trips", internals.updateSettings({ hostLog: true }).hostLog, true);
+	internals.updateSettings({ hostLog: false });
+	equal("complete log setting resets", internals.getSettings().hostLog, false);
+
+	const panelLog = {
+		schema: 1,
+		source: "host",
+		fidelity: "full",
+		session: { id: "s1", title: "会话标题", cwd: "D:\\日常" },
+		totals: { approvals: 1, turns: 1, tools: 2, allowed: 0, rejected: 1, cancelled: 0, unknown: 0, notes: 0 },
+		decode: { frames: 2, badFrames: 0, parseErrors: 0, ms: 12 },
+		entries: [sample],
+	};
+	const panelTree = {
+		schema: 1,
+		source: "host",
+		fidelity: "full",
+		session: { id: "s1", title: "会话标题", cwd: "D:\\日常" },
+		totals: panelLog.totals,
+		turns: [
+			{
+				turn: 1,
+				durationMs: 2000,
+				endReason: "completed",
+				userMessages: [{ time: 1, text: "帮我跑一下命令" }],
+				finalReply: { time: 2, text: "跑完了" },
+				process: { tools: 1, thinking: 0, system: 0 },
+				approvals: [{ ...sample, reasonPreview: "原因" }],
+			},
+		],
+		autoTurns: [],
+	};
+	let panel;
+	act(() => {
+		panel = TestRenderer.create(
+			React.createElement(internals.HostLogPanel, {
+				t: zhText,
+				initialData: { sessions: [{ id: "s1" }], sessionId: "s1", log: panelLog, tree: panelTree },
+			}),
+		);
+	});
+	const panelText = textOf(panel);
+	includes("complete-log panel shows the session title", panelText, "会话标题");
+
+	includes("complete-log panel renders the turn", panelText, "第 1 轮");
+	includes("complete-log panel renders the user message", panelText, "帮我跑一下命令");
+	includes("complete-log panel renders the final reply", panelText, "跑完了");
+	includes("complete-log panel renders the approval card", panelText, "拒绝执行");
+	includes("complete-log panel renders the totals", panelText, "共 1 条审批 · 1 轮 · 工具 2 次");
+	const panelOptions = panel.root.findAllByType("option");
+	check("complete-log session picker uses the known session title", panelOptions.length === 1 && String(panelOptions[0].props.children).includes("会话标题"));
+	check("complete-log user bubbles align to the right", internals.hostStyles.userRow.justifyContent === "flex-end");
+	check("complete-log surfaces follow DSH theme tokens", internals.hostStyles.window.background.includes("--dsw-alias-bg-layer-1") && internals.hostStyles.card.background.includes("--dsw-alias-bg-layer-1"));
+	check("complete-log backdrop blocks the page behind it", internals.hostStyles.backdrop.position === "fixed" && internals.hostStyles.backdrop.zIndex > 10);
+
+	act(() => internals.setLogWindowState({ open: true, sessionId: "s1" }));
+	let logWindow;
+	act(() => {
+		logWindow = TestRenderer.create(React.createElement(internals.HostLogWindow, { t: zhText }));
+	});
+	const windowText = textOf(logWindow);
+	includes("complete-log window shows its own title", windowText, "审批日志");
+	includes("complete-log window marks the full source", windowText, "完整 · 宿主");
+	includes("complete-log window has a close control", windowText, "关闭");
+	act(() => logWindow.unmount());
+	act(() => internals.setLogWindowState({ open: false }));
+	check("complete-log window state closes", internals.getLogWindowState().open === false);
+
+	const panelSearch = panel.root.findAllByType("input").find((node) => node.props.type === "search");
+	check("complete-log panel owns a search box", panelSearch !== undefined);
+	act(() => {
+		panelSearch.props.onChange({ target: { value: "绝对不存在的词" } });
+	});
+	includes("complete-log search hides non-matching turns", textOf(panel), "这个会话还没有审批记录。");
+	act(() => {
+		panelSearch.props.onChange({ target: { value: "备份" } });
+	});
+	includes("complete-log search keeps the matching turn", textOf(panel), "帮我跑一下命令");
+
+	act(() => {
+		panel.update(
+			React.createElement(internals.HostLogPanel, {
+				t: zhText,
+				initialView: "list",
+				initialData: { sessions: [{ id: "s1" }], sessionId: "s1", log: panelLog, tree: panelTree },
+			}),
+		);
+	});
+	includes("complete-log list view renders the entry", textOf(panel), "拒绝执行");
+	act(() => panel.unmount());
+}
+
+await runHostChecks({ check, equal });
 
 console.log("");
 console.log(`${checks - failures}/${checks} checks passed`);

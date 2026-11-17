@@ -11,7 +11,7 @@ window.__ModuleLoader__.load({
 		const MAX_REASON_CHARS = 500;
 		// 0.3.0: shown by the update checker; the harness keeps it in sync with
 		// package.json.
-		const PLUGIN_VERSION = "0.3.0";
+		const PLUGIN_VERSION = "0.4.0";
 		// Settings are persisted per browser. 0.2.0 shipped two allow-side
 		// switches; 0.3.0 adds allow-side delivered notices (on, 3 s) plus an
 		// approval log and update checks (both off).
@@ -23,6 +23,7 @@ window.__ModuleLoader__.load({
 			allowNoticeMs: 3000,
 			approvalLog: false,
 			updateCheck: false,
+			hostLog: false,
 		};
 		// Delivered-notice queue: at most two in memory, closing together.
 		const NOTICE_MAX = 2;
@@ -120,6 +121,57 @@ window.__ModuleLoader__.load({
 			logReasonPrefix: "原因：{text}",
 			logSession: "会话：{title}",
 			logExportFailed: "导出失败：当前环境不支持文件下载。",
+			// 0.4.0 complete approval log (host half, read-only)
+			hostLogLabel: "完整审批日志（只读宿主会话）",
+			hostLogDesc: "按需读取本机会话日志，补全内置卡的决定、工具调用与执行结果；带会话树、搜索和 HTML 导出。",
+			hostLogRiskOn: "开启时：打开设置页会按会话读取本机 DSH 的会话日志（只读、不写盘、不上传）；路由复用 DSH 浏览器鉴权。",
+			hostLogRiskOff: "关闭时：只看本插件自己记录的部分日志（默认）。",
+			hostLogBadgeFull: "完整 · 宿主",
+			hostLogBadgePartial: "部分 · 本机",
+			hostLogRefresh: "刷新",
+			hostLogSession: "会话",
+			hostLogViewTree: "会话树",
+			hostLogViewList: "审批清单",
+			hostLogSearch: "搜索用户消息、审批原因、说明、命令、结果…",
+			hostLogMatches: "{count} 条匹配",
+			hostLogEmpty: "这个会话还没有审批记录。",
+			hostLogLoading: "正在读取会话日志…",
+			hostLogFailed: "读取失败：{error}",
+			hostLogUnsupported: "这个会话的日志格式暂不支持（{reason}）。",
+			hostLogDisabledHint: "开启「完整审批日志」后可按会话查看。",
+			hostLogExportHtml: "导出 HTML",
+			hostLogExportJson: "导出 JSON",
+			hostLogCopySession: "复制会话 id",
+			hostLogCopied: "已复制",
+			hostLogCopyFailed: "复制失败，请手动选择文本。",
+			hostLogOpenSession: "在会话中打开",
+			hostLogCopySnippet: "复制搜索片段",
+			hostLogSnippetHint: "已复制搜索片段；在会话里按 Ctrl+F 粘贴可定位（仅已加载的历史）。",
+			hostLogDetail: "详情",
+			hostLogHideDetail: "收起",
+			hostLogReason: "原因",
+			hostLogNote: "说明",
+			hostLogCommand: "命令",
+			hostLogResult: "结果",
+			hostLogTurn: "第 {turn} 轮",
+			hostLogTurnAuto: "自动续跑",
+			hostLogFinalReply: "最终回复",
+			hostLogUser: "用户",
+			hostLogTotal: "共 {approvals} 条审批 · {turns} 轮 · 工具 {tools} 次",
+			hostLogTruncated: "仅显示最近 {count} 条",
+			hostLogLocate: "在面板中定位",
+			hostLogLocated: "已在会话树中定位（第 {turn} 轮）",
+			hostLogPollHint: "面板打开时每 5 秒自动刷新。",
+			hostLogNoSession: "还没有可用的会话",
+			hostLogPartialNote: "本机记录没有轮次与上下文，切换到「完整」后可按会话树定位。",
+			hostLogExportTitle: "审批日志",
+			hostLogWindowTitle: "审批日志",
+			hostLogClose: "关闭",
+			hostLogOpenWindow: "打开审批日志窗口",
+			hostLogWindowHint: "在独立窗口里看会话树、审批清单、搜索与导出；窗口默认打开当前会话。",
+			hostLogFilterNote: "带说明",
+			hostLogExportHint: "单文件 HTML，可离线打开；含会话内容，导出即离开本机。",
+			logExportHtmlFailed: "导出失败：当前环境不支持文件下载。",
 			// 0.3.0 update check (registry metadata only)
 			updateCheckLabel: "检查新版本",
 			updateCheckDesc: "手动检查 npm 上的新版本并提示更新命令；不会自动安装。",
@@ -212,6 +264,57 @@ window.__ModuleLoader__.load({
 			logReasonPrefix: "Reason: {text}",
 			logSession: "Session: {title}",
 			logExportFailed: "Export failed: file download is unavailable in this environment.",
+			// 0.4.0 complete approval log (host half, read-only)
+			hostLogLabel: "Complete approval log (read-only session records)",
+			hostLogDesc: "Reads this machine's session logs on demand to recover built-in decisions, tool calls and results, with a session tree, search and HTML export.",
+			hostLogRiskOn: "On: opening this section reads this machine's DSH session logs per session (read-only, never written or uploaded); routes reuse DSH browser authentication.",
+			hostLogRiskOff: "Off: only this plugin's own partial records are shown (default).",
+			hostLogBadgeFull: "Full · host",
+			hostLogBadgePartial: "Partial · local",
+			hostLogRefresh: "Refresh",
+			hostLogSession: "Session",
+			hostLogViewTree: "Session tree",
+			hostLogViewList: "Approval list",
+			hostLogSearch: "Search user messages, reasons, notes, commands, results…",
+			hostLogMatches: "{count} matches",
+			hostLogEmpty: "No approvals in this session yet.",
+			hostLogLoading: "Reading the session log…",
+			hostLogFailed: "Failed to read: {error}",
+			hostLogUnsupported: "This session log format is not supported yet ({reason}).",
+			hostLogDisabledHint: "Turn on “Complete approval log” to browse sessions.",
+			hostLogExportHtml: "Export HTML",
+			hostLogExportJson: "Export JSON",
+			hostLogCopySession: "Copy session id",
+			hostLogCopied: "Copied",
+			hostLogCopyFailed: "Copy failed; please select the text manually.",
+			hostLogOpenSession: "Open in session",
+			hostLogCopySnippet: "Copy search snippet",
+			hostLogSnippetHint: "Snippet copied; press Ctrl+F in the session and paste to locate it (loaded history only).",
+			hostLogDetail: "Details",
+			hostLogHideDetail: "Hide details",
+			hostLogReason: "Reason",
+			hostLogNote: "Note",
+			hostLogCommand: "Command",
+			hostLogResult: "Result",
+			hostLogTurn: "Turn {turn}",
+			hostLogTurnAuto: "Automatic turn",
+			hostLogFinalReply: "Final reply",
+			hostLogUser: "User",
+			hostLogTotal: "{approvals} approvals · {turns} turns · {tools} tool calls",
+			hostLogTruncated: "Showing the most recent {count} records",
+			hostLogLocate: "Locate in panel",
+			hostLogLocated: "Located in the session tree (turn {turn})",
+			hostLogPollHint: "Refreshes every 5 seconds while the panel is open.",
+			hostLogNoSession: "No session available yet",
+			hostLogPartialNote: "Local records carry no turn or context; switch to “Complete” to locate approvals in the tree.",
+			hostLogExportTitle: "Approval log",
+			hostLogWindowTitle: "Approval log",
+			hostLogClose: "Close",
+			hostLogOpenWindow: "Open approval log window",
+			hostLogWindowHint: "Browse the session tree, the approval list, search and exports in a separate window; it opens on the current session.",
+			hostLogFilterNote: "With note",
+			hostLogExportHint: "Single-file HTML, opens offline; it contains session content, so exporting moves it off this machine.",
+			logExportHtmlFailed: "Export failed: file download is unavailable in this environment.",
 			// 0.3.0 update check (registry metadata only)
 			updateCheckLabel: "Check for updates",
 			updateCheckDesc: "Checks npm for a newer version and shows the update command; never installs automatically.",
@@ -567,6 +670,7 @@ window.__ModuleLoader__.load({
 				allowNoticeMs: normalizeNoticeMs(parsed.allowNoticeMs),
 				approvalLog: typeof parsed.approvalLog === "boolean" ? parsed.approvalLog : defaults.approvalLog,
 				updateCheck: typeof parsed.updateCheck === "boolean" ? parsed.updateCheck : defaults.updateCheck,
+				hostLog: typeof parsed.hostLog === "boolean" ? parsed.hostLog : defaults.hostLog,
 			};
 		}
 
@@ -596,6 +700,7 @@ window.__ModuleLoader__.load({
 					typeof source.allowNoticeMs === "number" ? normalizeNoticeMs(source.allowNoticeMs) : cachedSettings.allowNoticeMs,
 				approvalLog: typeof source.approvalLog === "boolean" ? source.approvalLog : cachedSettings.approvalLog,
 				updateCheck: typeof source.updateCheck === "boolean" ? source.updateCheck : cachedSettings.updateCheck,
+				hostLog: typeof source.hostLog === "boolean" ? source.hostLog : cachedSettings.hostLog,
 			};
 			cachedSettings = next;
 			try {
@@ -627,7 +732,8 @@ window.__ModuleLoader__.load({
 				next.allowNotice === cachedSettings.allowNotice &&
 				next.allowNoticeMs === cachedSettings.allowNoticeMs &&
 				next.approvalLog === cachedSettings.approvalLog &&
-				next.updateCheck === cachedSettings.updateCheck;
+				next.updateCheck === cachedSettings.updateCheck &&
+				next.hostLog === cachedSettings.hostLog;
 			if (unchanged) return cachedSettings;
 			cachedSettings = next;
 			notifySettings();
@@ -1576,8 +1682,19 @@ window.__ModuleLoader__.load({
 				}
 			}
 			for (const item of delivered) blocks.push(deliveredNoticeBlock(t, item));
-			if (blocks.length === 0) return null;
-			return h("div", { style: noticeLayer, "data-approval-dock": "layer" }, blocks);
+			const logWindowNode = h(HostLogWindow, {
+				t,
+				uiSession: props.uiSession,
+				uiWorkspace: props.uiWorkspace,
+				useSessions: props.useSessions,
+			});
+			if (blocks.length === 0) return logWindowNode;
+			return h(
+				React.Fragment,
+				null,
+				h("div", { style: noticeLayer, "data-approval-dock": "layer" }, blocks),
+				logWindowNode,
+			);
 		}
 
 		/** One delivered notice: steer is ok tone, queue downgrade is a warning. */
@@ -1843,6 +1960,40 @@ window.__ModuleLoader__.load({
 				}),
 				logPanel,
 				settingsToggleRow(t, {
+					id: "dsh-approval-reason-dock-host-log",
+					label: t("hostLogLabel"),
+					desc: t("hostLogDesc"),
+					riskOn: t("hostLogRiskOn"),
+					riskOff: t("hostLogRiskOff"),
+					checked: settings.hostLog === true,
+					onChange: (checked) => updateSettings({ hostLog: checked }),
+				}),
+				settings.hostLog === true
+					? h(
+							"div",
+							{ style: { ...settingsRowStyle, borderTop: "none", paddingTop: 0 } },
+							h(
+								"div",
+								{ style: settingsInlineRowStyle },
+								h("span", { style: hostStyles.badge }, t("hostLogBadgeFull")),
+								h(
+									"button",
+									{
+										type: "button",
+										style: settingsButtonStyle,
+										onClick: () => setLogWindowState({ open: true, sessionId: undefined }),
+									},
+									t("hostLogOpenWindow"),
+								),
+							),
+							h("div", { style: settingsDescStyle }, t("hostLogWindowHint")),
+						)
+					: h(
+							"div",
+							{ style: { ...settingsRowStyle, borderTop: "none", paddingTop: 0 } },
+							h("div", { style: settingsStatusStyle }, t("hostLogDisabledHint")),
+						),
+				settingsToggleRow(t, {
 					id: "dsh-approval-reason-dock-update-check",
 					label: t("updateCheckLabel"),
 					desc: t("updateCheckDesc"),
@@ -1947,71 +2098,920 @@ window.__ModuleLoader__.load({
 			return "settingsNav";
 		}
 
-		/**
-		 * 0.4.0 SPIKE ONLY: probe the host half once per page load and store the
-		 * result in localStorage so the exporter can read it. Removed before release.
-		 */
-		function spikeProbe(ctx) {
+/* ------------------------------------------- 0.4.0 complete log (host half) */
+
+		const HOST_API_BASE = "/dsh-approval-reason-dock";
+		const HOST_LOG_PAGE_LIMIT = 500;
+		const HOST_TREE_TURN_LIMIT = 120;
+		const HOST_SESSION_LIMIT = 60;
+		const HOST_POLL_MS = 5000;
+
+		/** One same-origin host route URL; undefined params are omitted. */
+		function hostUrl(route, params) {
+			const search = new URLSearchParams();
+			const source = params === undefined || params === null ? {} : params;
+			for (const [key, value] of Object.entries(source)) {
+				if (value === undefined || value === null) continue;
+				search.set(key, String(value));
+			}
+			const query = search.toString();
+			return HOST_API_BASE + "/" + route + (query === "" ? "" : "?" + query);
+		}
+
+		/** One JSON fetch that never throws; failures carry a short reason. */
+		async function fetchHostJson(route, params) {
+			if (typeof globalThis.fetch !== "function") return { ok: false, error: "fetch-unavailable" };
 			try {
-				if (typeof window === "undefined" || spikeProbe.ran === true) return;
-				spikeProbe.ran = true;
-				const source = ctx !== undefined && ctx !== null ? ctx.uiSession?.current : undefined;
-				const binding = source !== undefined && source !== null && typeof source.getSnapshot === "function" ? source.getSnapshot() : undefined;
-				const initialSessionId = binding !== undefined && binding !== null && typeof binding.key === "string" ? binding.key : undefined;
-				window.setTimeout(async () => {
-					const out = { schema: 1, at: Date.now(), sessionId: initialSessionId ?? null, steps: [] };
-					let sessionId = initialSessionId;
-					if (sessionId === undefined) {
-						for (let attempt = 0; attempt < 12 && sessionId === undefined; attempt++) {
-							await new Promise((resolve) => window.setTimeout(resolve, 1000));
-							try {
-								const current = source !== undefined && source !== null && typeof source.getSnapshot === "function" ? source.getSnapshot() : undefined;
-								if (current !== undefined && current !== null && typeof current.key === "string") sessionId = current.key;
-							} catch {
-								/* keep polling */
-							}
-						}
-					}
-					out.sessionId = sessionId ?? null;
-					const call = async (label, path) => {
-						try {
-							const response = await fetch(path, { credentials: "same-origin" });
-							const body = (await response.text()).slice(0, 6000);
-							out.steps.push({ label, status: response.status, body });
-							return { response, body };
-						} catch (error) {
-							out.steps.push({ label, error: String(error) });
-							return undefined;
-						}
-					};
-					await call("health", "/dsh-approval-reason-dock/health");
-					if (sessionId === undefined) {
-						const listed = await call("sessions", "/dsh-approval-reason-dock/sessions?limit=5");
-						try {
-							const parsed = JSON.parse(listed.body);
-							const first = (parsed.sessions ?? []).find((entry) => typeof entry.id === "string" && entry.id.startsWith("session-")) ?? parsed.sessions?.[0];
-							if (first !== undefined) sessionId = first.id;
-						} catch {
-							/* no fallback available */
-						}
-					} else {
-						await call("sessions", "/dsh-approval-reason-dock/sessions?limit=3");
-					}
-					out.sessionId = sessionId ?? null;
-					await call("log", `/dsh-approval-reason-dock/log?limit=5${sessionId === undefined ? "" : `&sessionId=${encodeURIComponent(sessionId)}`}`);
-					try {
-						localStorage.setItem("dsh-approval-reason-dock:spike:v1", JSON.stringify(out));
-					} catch {
-						/* storage may be unavailable */
-					}
-				}, 2500);
-			} catch {
-				/* never break the plugin for a probe */
+				const response = await globalThis.fetch(hostUrl(route, params), { credentials: "same-origin" });
+				let body;
+				try {
+					body = await response.json();
+				} catch {
+					body = undefined;
+				}
+				if (response.status === 401 || response.status === 403) return { ok: false, error: "unauthorized", status: response.status };
+				if (!response.ok) return { ok: false, error: (body !== undefined && body !== null && typeof body.error === "string" ? body.error : "http-" + response.status), status: response.status };
+				return { ok: true, body };
+			} catch (error) {
+				return { ok: false, error: error instanceof Error ? error.message : String(error) };
 			}
 		}
 
+		function clipText(text, max) {
+			if (typeof text !== "string") return "";
+			return text.length > max ? text.slice(0, max) + "…" : text;
+		}
+
+		/** Everything one host entry can be searched by. */
+		function hostEntryText(entry) {
+			if (entry === undefined || entry === null) return "";
+			const parts = [
+				entry.title,
+				entry.toolName,
+				entry.reason,
+				entry.note,
+				entry.outcome,
+				entry.cause === undefined ? undefined : entry.cause.label,
+				entry.cause === undefined ? undefined : entry.cause.detail,
+				entry.operation === undefined ? undefined : entry.operation.summary,
+				entry.operation === undefined ? undefined : entry.operation.command,
+				entry.result === undefined ? undefined : entry.result.preview,
+				entry.result === undefined ? undefined : entry.result.status,
+			];
+			return parts.filter((part) => typeof part === "string").join("\n").toLowerCase();
+		}
+
+		function hostEntryMatches(entry, query) {
+			const needle = String(query ?? "").trim().toLowerCase();
+			if (needle === "") return true;
+			return hostEntryText(entry).includes(needle);
+		}
+
+		/** Turn-level search: user messages, final reply and nested approvals. */
+		function hostTurnMatches(turn, query) {
+			const needle = String(query ?? "").trim().toLowerCase();
+			if (needle === "") return true;
+			const messages = (turn.userMessages ?? []).map((message) => message.text ?? "").join("\n");
+			const reply = turn.finalReply === undefined ? "" : turn.finalReply.text ?? "";
+			if ((messages + "\n" + reply).toLowerCase().includes(needle)) return true;
+			return (turn.approvals ?? []).some((entry) => hostEntryMatches(entry, needle));
+		}
+
+		function hostEntryPassesFilter(entry, filter) {
+			if (filter === "rejected") return entry.outcome === "rejected";
+			if (filter === "allowed") return entry.outcome === "allowed-once";
+			if (filter === "note") return typeof entry.note === "string" && entry.note !== "";
+			return true;
+		}
+
+		/** The phrase a reader can paste into the session's own find bar. */
+		function pickSearchSnippet(entry) {
+			if (entry === undefined || entry === null) return "";
+			if (typeof entry.note === "string" && entry.note.trim() !== "") return entry.note.trim();
+			const detail = entry.cause !== undefined && typeof entry.cause.detail === "string" ? entry.cause.detail.trim() : "";
+			if (detail.length >= 8) return clipText(detail, 120);
+			const command = entry.operation !== undefined && typeof entry.operation.command === "string" ? entry.operation.command : "";
+			if (command !== "") return clipText(command.split(/\r?\n/).find((line) => line.trim() !== "") ?? command, 120);
+			const summary = entry.operation !== undefined && typeof entry.operation.summary === "string" ? entry.operation.summary : "";
+			if (summary !== "") return summary;
+			return typeof entry.title === "string" ? entry.title : "";
+		}
+
+		function formatLatency(ms) {
+			if (typeof ms !== "number" || !Number.isFinite(ms) || ms < 0) return "";
+			if (ms < 1000) return Math.round(ms) + " ms";
+			if (ms < 60000) return (ms / 1000).toFixed(1) + " s";
+			return Math.round(ms / 1000) + " s";
+		}
+
+		function shortSessionId(id) {
+			const text = String(id ?? "");
+			return text.length > 18 ? text.slice(0, 8) + "…" + text.slice(-6) : text;
+		}
+
+		function formatClock(ms) {
+			if (typeof ms !== "number" || !Number.isFinite(ms)) return "";
+			try {
+				return new Date(ms).toLocaleString();
+			} catch {
+				return String(ms);
+			}
+		}
+
+		/** Readable, schema-stable JSON for the complete log. */
+		function formatHostLogExport(payload, now) {
+			const source = payload === undefined || payload === null ? {} : payload;
+			return JSON.stringify(
+				{
+					schema: 1,
+					exportedAt: new Date(now ?? Date.now()).toISOString(),
+					source: "host",
+					fidelity: "full",
+					session: source.session ?? undefined,
+					totals: source.totals ?? undefined,
+					entries: Array.isArray(source.entries) ? source.entries : [],
+					turns: Array.isArray(source.turns) ? source.turns : undefined,
+				},
+				null,
+				2,
+			);
+		}
+
+		function escapeHtmlText(text) {
+			return String(text ?? "").replace(/[&<>"']/g, (character) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
+		}
+
+		/**
+		 * Standalone HTML log: no network, no build step. Data is embedded as
+		 * JSON and rendered by a small script, so anchors and search keep working
+		 * from `file://` (and `#ap-<id>` opens straight at one approval).
+		 */
+		function buildHtmlExport(payload) {
+			const source = payload === undefined || payload === null ? {} : payload;
+			const labels = source.labels ?? {};
+			const data = {
+				session: source.session ?? undefined,
+				totals: source.totals ?? undefined,
+				turns: Array.isArray(source.turns) ? source.turns : [],
+				entries: Array.isArray(source.entries) ? source.entries : [],
+				exportedAt: new Date(source.now ?? Date.now()).toISOString(),
+			};
+			const embedded = JSON.stringify(data).replace(/</g, "\\u003c");
+			const title = escapeHtmlText((labels.title ?? "Approval log") + " · " + ((data.session && data.session.title) || (data.session && data.session.id) || ""));
+			const strings = {
+				all: labels.all ?? "All",
+				rejected: labels.rejected ?? "Rejected",
+				note: labels.note ?? "With note",
+				search: labels.search ?? "Search",
+				turn: labels.turn ?? "Turn {turn}",
+				user: labels.user ?? "User",
+				reply: labels.reply ?? "Final reply",
+				approvals: labels.approvals ?? "Approvals",
+				reason: labels.reason ?? "Reason",
+				noteLabel: labels.noteLabel ?? "Note",
+				command: labels.command ?? "Command",
+				result: labels.result ?? "Result",
+				details: labels.details ?? "Details",
+				empty: labels.empty ?? "No approvals",
+				exported: labels.exported ?? "Exported",
+			};
+			return (
+				"<!doctype html>\n<html lang=\"zh\">\n<head>\n<meta charset=\"utf-8\">\n" +
+				"<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>" +
+				title +
+				"</title>\n<style>" +
+				"body{margin:0;font:14px/1.55 -apple-system,'Segoe UI',system-ui,sans-serif;color:#1f2328;background:#f6f7f9}" +
+				".wrap{display:grid;grid-template-columns:260px 1fr;gap:18px;max-width:1240px;margin:0 auto;padding:18px}" +
+				"aside{position:sticky;top:18px;align-self:start;max-height:calc(100vh - 36px);overflow:auto;background:#fff;border:1px solid #d8dee4;border-radius:10px;padding:10px}" +
+				"main{min-width:0}" +
+				"h1{font-size:18px;margin:0 0 4px}" +
+				".meta{color:#57606a;font-size:12px;margin-bottom:10px;word-break:break-all}" +
+				".toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 14px;position:sticky;top:0;background:#f6f7f9;padding:8px 0;z-index:2}" +
+				"input[type=search]{flex:1;min-width:180px;padding:6px 8px;border:1px solid #d8dee4;border-radius:8px}" +
+				"button{padding:5px 10px;border:1px solid #d8dee4;border-radius:8px;background:#fff;cursor:pointer}" +
+				"button.on{background:#0969da;border-color:#0969da;color:#fff}" +
+				".turn{background:#fff;border:1px solid #d8dee4;border-radius:12px;padding:12px;margin-bottom:14px}" +
+				".turn h2{font-size:13px;margin:0 0 8px;color:#57606a;font-weight:600}" +
+				".user-row{display:flex;justify-content:flex-end;margin:6px 0}" +
+				".user{max-width:78%;white-space:pre-wrap;text-align:right;background:#eef6ff;border-right:3px solid #0969da;padding:6px 10px;border-radius:6px}" +
+				".reply{white-space:pre-wrap;background:#f6f8fa;border-left:3px solid #bf8700;padding:6px 10px;border-radius:6px;margin:6px 0}" +
+				".ap{border:1px solid #d8dee4;border-left:4px solid #1a7f37;border-radius:8px;padding:8px 10px;margin:8px 0;background:#fff}" +
+				".ap.rejected{border-left-color:#cf222e}" +
+				".ap.unknown{border-left-color:#bf8700}" +
+				".ap.hit{outline:2px solid #0969da;outline-offset:2px}" +
+				".ap-title{font-weight:600}" +
+				".ap-sub{color:#57606a;font-size:12px;margin-top:2px;white-space:pre-wrap}" +
+				".ap-actions{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap}" +
+				".ap-actions a,.ap-actions button{font-size:12px;padding:2px 8px}" +
+				"pre{white-space:pre-wrap;word-break:break-word;background:#f6f8fa;padding:8px;border-radius:6px;max-height:320px;overflow:auto;font-size:12px}" +
+				"aside a{display:block;padding:5px 6px;color:#1f2328;text-decoration:none;border-radius:6px;font-size:12px;border-bottom:1px solid #f0f2f4}" +
+				"aside a:hover{background:#eef6ff}" +
+				"aside .side-title{font-weight:600;font-size:12px;color:#57606a;margin:2px 0 6px}" +
+				".hidden{display:none}" +
+				"@media (max-width:820px){.wrap{grid-template-columns:1fr}aside{position:static;max-height:none}}" +
+				"</style>\n</head>\n<body>\n<div class=\"wrap\">\n<aside id=\"side\"></aside>\n<main>\n<h1 id=\"doc-title\"></h1>\n<div class=\"meta\" id=\"doc-meta\"></div>\n" +
+				"<div class=\"toolbar\">" +
+				"<input id=\"q\" type=\"search\" placeholder=\"" +
+				escapeHtmlText(strings.search) +
+				"\">" +
+				"<button data-filter=\"all\" class=\"on\">" +
+				escapeHtmlText(strings.all) +
+				"</button>" +
+				"<button data-filter=\"rejected\">" +
+				escapeHtmlText(strings.rejected) +
+				"</button>" +
+				"<button data-filter=\"note\">" +
+				escapeHtmlText(strings.note) +
+				"</button>" +
+				"<span id=\"count\" class=\"meta\"></span>" +
+				"</div>\n<div id=\"doc\"></div>\n</main>\n</div>\n" +
+				"<script>\n" +
+				"var DATA = " +
+				embedded +
+				";\n" +
+				"var S = " +
+				JSON.stringify(strings) +
+				";\n" +
+				"function esc(v){return String(v==null?'':v).replace(/[&<>\"']/g,function(c){return ({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'})[c];});}\n" +
+				"function latency(ms){if(typeof ms!=='number'||!isFinite(ms)||ms<0)return '';if(ms<1000)return Math.round(ms)+' ms';if(ms<60000)return (ms/1000).toFixed(1)+' s';return Math.round(ms/1000)+' s';}\n" +
+				"function entryText(e){return [e.title,e.toolName,e.reason,e.note,e.outcome,e.cause&&e.cause.label,e.cause&&e.cause.detail,e.operation&&e.operation.summary,e.operation&&e.operation.command,e.result&&e.result.preview,e.result&&e.result.status].filter(function(v){return typeof v==='string';}).join('\\n').toLowerCase();}\n" +
+				"function approvalCard(e){\n" +
+				"  var box=document.createElement('div');\n" +
+				"  box.className='ap '+(e.outcome==='rejected'?'rejected':e.outcome==='allowed-once'?'allowed':'unknown');\n" +
+				"  box.id='ap-'+e.approvalId;\n" +
+				"  var title=document.createElement('div');title.className='ap-title';title.textContent=e.title||e.toolName||'';\n" +
+				"  box.appendChild(title);\n" +
+				"  var meta=document.createElement('div');meta.className='ap-sub';meta.textContent=[e.outcomeLabel,e.cause&&e.cause.label,latency(e.latencyMs)].filter(Boolean).join(' · ');\n" +
+				"  box.appendChild(meta);\n" +
+				"  var extra=[];\n" +
+				"  if(e.cause&&e.cause.detail)extra.push({k:S.reason,v:e.cause.detail});\n" +
+				"  if(e.note)extra.push({k:S.noteLabel,v:e.note});\n" +
+				"  if(e.operation&&e.operation.summary)extra.push({k:S.reason,v:e.operation.summary});\n" +
+				"  if(e.result&&e.result.status)extra.push({k:S.result,v:e.result.status+(e.result.preview?' · '+e.result.preview:'')});\n" +
+				"  extra.forEach(function(pair){var line=document.createElement('div');line.className='ap-sub';line.textContent=pair.k+': '+pair.v;box.appendChild(line);});\n" +
+				"  var actions=document.createElement('div');actions.className='ap-actions';\n" +
+				"  var link=document.createElement('a');link.href='#ap-'+e.approvalId;link.textContent='#'+String(e.approvalId).slice(0,8);actions.appendChild(link);\n" +
+				"  if(e.operation&&e.operation.command){var det=document.createElement('details');var sum=document.createElement('summary');sum.textContent=S.command;det.appendChild(sum);var pre=document.createElement('pre');pre.textContent=e.operation.command;det.appendChild(pre);actions.appendChild(det);}\n" +
+				"  if(e.reason){var det2=document.createElement('details');var sum2=document.createElement('summary');sum2.textContent=S.details;det2.appendChild(sum2);var pre2=document.createElement('pre');pre2.textContent=e.reason;det2.appendChild(pre2);actions.appendChild(det2);}\n" +
+				"  box.appendChild(actions);\n" +
+				"  return box;\n" +
+				"}\n" +
+				"function render(){\n" +
+				"  var session=DATA.session||{};\n" +
+				"  document.getElementById('doc-title').textContent=(session.title||session.id||'');\n" +
+				"  var meta=document.getElementById('doc-meta');\n" +
+				"  meta.textContent=[session.id,session.cwd,DATA.exportedAt].filter(Boolean).join(' · ');\n" +
+				"  var doc=document.getElementById('doc');doc.innerHTML='';\n" +
+				"  var side=document.getElementById('side');side.innerHTML='';\n" +
+				"  var title=document.createElement('div');title.className='side-title';title.textContent=S.approvals;side.appendChild(title);\n" +
+				"  var total=0;\n" +
+				"  DATA.turns.forEach(function(turn){\n" +
+				"    var section=document.createElement('section');section.className='turn';section.id='turn-'+turn.turn;\n" +
+				"    var head=document.createElement('h2');head.textContent=S.turn.replace('{turn}',turn.turn)+(turn.durationMs?' · '+latency(turn.durationMs):'');section.appendChild(head);\n" +
+				"    (turn.userMessages||[]).forEach(function(message){var row=document.createElement('div');row.className='user-row';var div=document.createElement('div');div.className='user';div.textContent=message.text;row.appendChild(div);section.appendChild(row);});\n" +
+				"    (turn.approvals||[]).forEach(function(entry){total++;section.appendChild(approvalCard(entry));var a=document.createElement('a');a.href='#ap-'+entry.approvalId;a.textContent='T'+turn.turn+' · '+(entry.title||entry.toolName||'');side.appendChild(a);});\n" +
+				"    if(turn.finalReply){var reply=document.createElement('div');reply.className='reply';reply.textContent=turn.finalReply.text;section.appendChild(reply);}\n" +
+				"    doc.appendChild(section);\n" +
+				"  });\n" +
+				"  document.getElementById('count').textContent=total+' / '+(DATA.totals?DATA.totals.approvals:total);\n" +
+				"  applyFilter();\n" +
+				"  jump();\n" +
+				"}\n" +
+				"var filter='all';\n" +
+				"function applyFilter(){\n" +
+				"  var q=(document.getElementById('q').value||'').trim().toLowerCase();\n" +
+				"  var shown=0;\n" +
+				"  DATA.turns.forEach(function(turn){\n" +
+				"    var section=document.getElementById('turn-'+turn.turn);\n" +
+				"    var any=false;\n" +
+				"    (turn.approvals||[]).forEach(function(entry){\n" +
+				"      var box=document.getElementById('ap-'+entry.approvalId);\n" +
+				"      var okFilter=filter==='all'||(filter==='rejected'&&entry.outcome==='rejected')||(filter==='note'&&entry.note);\n" +
+				"      var okQuery=q===''||entryText(entry).indexOf(q)>=0;\n" +
+				"      var ok=okFilter&&okQuery;\n" +
+				"      box.classList.toggle('hidden',!ok);\n" +
+				"      if(ok){any=true;shown++;}\n" +
+				"    });\n" +
+				"    var texts=((turn.userMessages||[]).map(function(m){return m.text;}).join(' ')+' '+((turn.finalReply||{}).text||'')).toLowerCase();\n" +
+				"    var textHit=q!==''&&texts.indexOf(q)>=0;\n" +
+				"    section.classList.toggle('hidden', !(any||textHit));\n" +
+				"  });\n" +
+				"  document.getElementById('count').textContent=shown+' / '+(DATA.totals?DATA.totals.approvals:shown);\n" +
+				"}\n" +
+				"function jump(){\n" +
+				"  var hash=(location.hash||'').slice(1);\n" +
+				"  if(!hash)return;\n" +
+				"  var el=document.getElementById(hash);\n" +
+				"  if(!el)return;\n" +
+				"  el.classList.add('hit');\n" +
+				"  el.scrollIntoView({block:'center'});\n" +
+				"  setTimeout(function(){el.classList.remove('hit');},2500);\n" +
+				"}\n" +
+				"document.getElementById('q').addEventListener('input',applyFilter);\n" +
+				"Array.prototype.forEach.call(document.querySelectorAll('[data-filter]'),function(button){\n" +
+				"  button.addEventListener('click',function(){\n" +
+				"    filter=button.getAttribute('data-filter');\n" +
+				"    Array.prototype.forEach.call(document.querySelectorAll('[data-filter]'),function(other){other.classList.toggle('on',other===button);});\n" +
+				"    applyFilter();\n" +
+				"  });\n" +
+				"});\n" +
+				"window.addEventListener('hashchange',jump);\n" +
+				"render();\n" +
+				"</script>\n</body>\n</html>\n"
+			);
+		}
+
+		/** Blob download shared by both log exports; returns false when blocked. */
+		function downloadTextFile(filename, mime, text) {
+			try {
+				if (
+					typeof Blob !== "function" ||
+					typeof URL === "undefined" ||
+					typeof URL.createObjectURL !== "function" ||
+					typeof document === "undefined" ||
+					typeof document.createElement !== "function"
+				) {
+					return false;
+				}
+				const blob = new Blob([text], { type: mime });
+				const url = URL.createObjectURL(blob);
+				const anchor = document.createElement("a");
+				anchor.href = url;
+				anchor.download = filename;
+				if (typeof anchor.click === "function") anchor.click();
+				if (typeof URL.revokeObjectURL === "function") URL.revokeObjectURL(url);
+				return true;
+			} catch {
+				return false;
+			}
+		}
+
+		/* ---------------------------------------------- log window (theme-aware) */
+
+		let logWindowState = { open: false, sessionId: undefined };
+		const logWindowListeners = new Set();
+
+		function getLogWindowState() {
+			return logWindowState;
+		}
+
+		function setLogWindowState(patch) {
+			const source = patch === undefined || patch === null ? {} : patch;
+			const next = { open: source.open === undefined ? logWindowState.open : source.open === true, sessionId: source.sessionId === undefined ? logWindowState.sessionId : source.sessionId };
+			if (next.open === logWindowState.open && next.sessionId === logWindowState.sessionId) return next;
+			logWindowState = next;
+			for (const listener of Array.from(logWindowListeners)) {
+				try {
+					listener();
+				} catch {
+					/* a broken subscriber must not break the window */
+				}
+			}
+			return next;
+		}
+
+		function subscribeLogWindow(listener) {
+			if (typeof listener !== "function") return () => {};
+			logWindowListeners.add(listener);
+			return () => {
+				logWindowListeners.delete(listener);
+			};
+		}
+
+		function useLogWindowState() {
+			return React.useSyncExternalStore(subscribeLogWindow, getLogWindowState, getLogWindowState);
+		}
+
+		const hostStyles = {
+			backdrop: { position: "fixed", inset: 0, zIndex: 80, background: "rgba(0, 0, 0, 0.55)", display: "flex", alignItems: "center", justifyContent: "center", padding: 24, pointerEvents: "auto" },
+			window: { width: "min(1080px, 96vw)", height: "min(780px, 88vh)", display: "flex", flexDirection: "column", background: "var(--dsw-alias-bg-layer-1, #161616)", color: "var(--dsw-alias-label-primary, #e8e8e8)", border: "1px solid var(--dsw-alias-border-l2, #3a3a3a)", borderRadius: 14, boxShadow: "0 18px 48px rgba(0, 0, 0, 0.45)", overflow: "hidden" },
+			windowHeader: { display: "flex", alignItems: "center", gap: 8, padding: "10px 14px", borderBottom: "1px solid var(--dsw-alias-border-l2, #3a3a3a)", background: "var(--dsw-alias-bg-layer-2, #1e1e1e)" },
+			body: { display: "flex", flexDirection: "column", minHeight: 0, flex: 1 },
+			toolbar: { display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center", padding: "10px 14px 0" },
+			scroll: { flex: 1, minHeight: 0, overflowY: "auto", padding: "10px 14px" },
+			footer: { padding: "10px 14px 12px", borderTop: "1px solid var(--dsw-alias-border-l2, #3a3a3a)", background: "var(--dsw-alias-bg-layer-2, #1e1e1e)" },
+			badge: { display: "inline-block", padding: "1px 8px", borderRadius: 999, border: "1px solid var(--dsw-alias-border-l2, #3a3a3a)", fontSize: 12, color: "var(--dsw-alias-label-secondary, #b9b9b9)" },
+			turn: { border: "1px solid var(--dsw-alias-border-l2, #3a3a3a)", borderRadius: 12, padding: "10px 12px", marginBottom: 14, background: "var(--dsw-alias-bg-layer-2, #1e1e1e)" },
+			turnHead: { fontSize: 13, color: "var(--dsw-alias-label-secondary, #b9b9b9)", fontWeight: 600, marginBottom: 6 },
+			userRow: { display: "flex", justifyContent: "flex-end", margin: "8px 0" },
+			userBubble: { maxWidth: "78%", whiteSpace: "pre-wrap", textAlign: "right", background: "rgba(88, 143, 255, 0.16)", borderRight: "3px solid var(--dsw-alias-state-warn-label, #e0a45e)", borderRadius: 10, padding: "7px 11px" },
+			reply: { whiteSpace: "pre-wrap", background: "var(--dsw-alias-bg-layer-1, #161616)", borderLeft: "3px solid var(--dsw-alias-border-l2, #3a3a3a)", borderRadius: 8, padding: "7px 11px", margin: "8px 0 2px" },
+			card: { border: "1px solid var(--dsw-alias-border-l2, #3a3a3a)", borderLeft: "4px solid var(--dsw-alias-state-success-primary, #4ec9a0)", borderRadius: 10, padding: "8px 10px", margin: "8px 0", background: "var(--dsw-alias-bg-layer-1, #161616)" },
+			meta: { color: "var(--dsw-alias-label-tertiary, #9a9a9a)", fontSize: 12, marginTop: 2, whiteSpace: "pre-wrap" },
+			actions: { display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 },
+			toast: { color: "var(--dsw-alias-label-secondary, #b9b9b9)", fontSize: 12, padding: "6px 14px 0" },
+		};
+
+		const hostCardStyle = hostStyles.card;
+		const hostCardRejectedStyle = { ...hostStyles.card, borderLeftColor: "var(--dsw-alias-state-error-primary, #d06c6c)" };
+		const hostCardUnknownStyle = { ...hostStyles.card, borderLeftColor: "var(--dsw-alias-state-warn-label, #e0a45e)" };
+		const hostCardHitStyle = { outline: "2px solid var(--dsw-alias-label-primary, #e8e8e8)", outlineOffset: 2 };
+
+		function hostCardStyleFor(entry, highlighted) {
+			const base = entry.outcome === "rejected" ? hostCardRejectedStyle : entry.outcome === "allowed-once" ? hostCardStyle : hostCardUnknownStyle;
+			return highlighted ? { ...base, ...hostCardHitStyle } : base;
+		}
+
+		/** Session titles from the shell's sessions store, when the slot provides it. */
+		function useSessionTitleMap(useSessions, learned) {
+			const snapshot = typeof useSessions === "function" ? useSessions((value) => value) : undefined;
+			return React.useMemo(() => {
+				const map = new Map();
+				const byId = snapshot === undefined || snapshot === null ? undefined : snapshot.byId;
+				if (byId !== undefined && byId !== null && typeof byId === "object") {
+					for (const [id, info] of Object.entries(byId)) {
+						const title = info === undefined || info === null || typeof info.title !== "string" ? undefined : info.title;
+						if (title !== undefined && title !== "") map.set(id, title);
+					}
+				}
+				if (learned !== undefined && learned !== null) for (const [id, title] of learned) if (title !== "" && !map.has(id)) map.set(id, title);
+				return map;
+			}, [snapshot, learned]);
+		}
+
+		function HostLogWindow(props) {
+			const state = useLogWindowState();
+			const t = props.t;
+			if (state.open !== true) return null;
+			const close = () => setLogWindowState({ open: false });
+			return h(
+				"div",
+				{
+					style: hostStyles.backdrop,
+					onClick: (event) => {
+						if (event !== undefined && event.target === event.currentTarget) close();
+					},
+				},
+				h(
+					"div",
+					{ style: hostStyles.window, role: "dialog", "aria-modal": "true", "aria-label": t("hostLogWindowTitle") },
+					h(
+						"div",
+						{ style: hostStyles.windowHeader },
+						h("span", { style: { fontWeight: 600 } }, t("hostLogWindowTitle")),
+						h("span", { style: hostStyles.badge }, t("hostLogBadgeFull")),
+						h("button", { type: "button", style: { ...settingsButtonStyle, marginLeft: "auto" }, onClick: close }, t("hostLogClose")),
+					),
+					h(HostLogPanel, {
+						t,
+						uiSession: props.uiSession,
+						uiWorkspace: props.uiWorkspace,
+						useSessions: props.useSessions,
+						initialSessionId: state.sessionId,
+						onClose: close,
+					}),
+				),
+			);
+		}
+
+		function HostLogPanel(props) {
+			const t = props.t;
+			const uiSession = props.uiSession;
+			const uiWorkspace = props.uiWorkspace;
+			const initial = props.initialData;
+			const currentSessionId = useCurrentSessionId(uiSession === undefined || uiSession === null ? undefined : uiSession.current);
+			const [sessions, setSessions] = React.useState(Array.isArray(initial?.sessions) ? initial.sessions : []);
+			const [sessionId, setSessionId] = React.useState(initial?.sessionId ?? props.initialSessionId);
+			const [status, setStatus] = React.useState(initial === undefined ? "loading" : "ready");
+			const [error, setError] = React.useState(undefined);
+			const [log, setLog] = React.useState(initial?.log);
+			const [tree, setTree] = React.useState(initial?.tree);
+			const [view, setView] = React.useState(props.initialView === "list" ? "list" : "tree");
+			const [filter, setFilter] = React.useState("all");
+			const [query, setQuery] = React.useState("");
+			const [expandedId, setExpandedId] = React.useState(undefined);
+			const [details, setDetails] = React.useState({});
+			const [highlightId, setHighlightId] = React.useState(undefined);
+			const [toast, setToast] = React.useState(undefined);
+			const aliveRef = React.useRef(true);
+			const stampRef = React.useRef(undefined);
+
+			React.useEffect(() => {
+				aliveRef.current = true;
+				return () => {
+					aliveRef.current = false;
+				};
+			}, []);
+
+			const refresh = React.useCallback(async (target) => {
+				if (target === undefined || target === null || target === "") return;
+				setStatus("loading");
+				setError(undefined);
+				const [logResult, treeResult] = await Promise.all([
+					fetchHostJson("log", { sessionId: target, limit: HOST_LOG_PAGE_LIMIT }),
+					fetchHostJson("tree", { sessionId: target, turnLimit: HOST_TREE_TURN_LIMIT }),
+				]);
+				if (!aliveRef.current) return;
+				if (logResult.ok !== true) {
+					setStatus("failed");
+					setError(logResult.error);
+					return;
+				}
+				stampRef.current = logResult.body !== undefined && logResult.body.file !== undefined ? logResult.body.file.mtimeMs : undefined;
+				setLog(logResult.body);
+				setTree(treeResult.ok === true ? treeResult.body : undefined);
+				setStatus("ready");
+			}, []);
+
+			React.useEffect(() => {
+				if (initial !== undefined) return;
+				let cancelled = false;
+				void (async () => {
+					const result = await fetchHostJson("sessions", { limit: HOST_SESSION_LIMIT });
+					if (cancelled || !aliveRef.current) return;
+					if (result.ok === true) setSessions(Array.isArray(result.body.sessions) ? result.body.sessions : []);
+				})();
+				return () => {
+					cancelled = true;
+				};
+			}, [initial]);
+
+			React.useEffect(() => {
+				if (initial !== undefined) return;
+				if (currentSessionId === undefined || sessionId !== undefined) return;
+				setSessionId(currentSessionId);
+			}, [initial, currentSessionId, sessionId]);
+
+			React.useEffect(() => {
+				if (initial !== undefined) return;
+				if (sessionId === undefined && sessions.length > 0) setSessionId(sessions[0].id);
+			}, [initial, sessions, sessionId]);
+
+			React.useEffect(() => {
+				if (initial !== undefined) return;
+				if (sessionId === undefined) return;
+				void refresh(sessionId);
+			}, [initial, sessionId, refresh]);
+
+			React.useEffect(() => {
+				if (initial !== undefined) return;
+				if (sessionId === undefined) return;
+				const timer = globalThis.setInterval(() => {
+					try {
+						if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+					} catch {
+						/* polling is best effort */
+					}
+					void (async () => {
+						const result = await fetchHostJson("stat", { sessionId });
+						if (!aliveRef.current || result.ok !== true || result.body === undefined || result.body.file === undefined) return;
+						if (result.body.file.mtimeMs !== stampRef.current) await refresh(sessionId);
+					})();
+				}, HOST_POLL_MS);
+				return () => globalThis.clearInterval(timer);
+			}, [initial, sessionId, refresh]);
+
+			React.useEffect(() => {
+				if (highlightId === undefined) return;
+				try {
+					if (typeof document !== "undefined" && typeof document.getElementById === "function") {
+						const node = document.getElementById("ard-ap-" + highlightId);
+						if (node !== null && typeof node.scrollIntoView === "function") node.scrollIntoView({ block: "center" });
+					}
+				} catch {
+					/* locating is best effort */
+				}
+				const timer = globalThis.setTimeout(() => setHighlightId(undefined), 2500);
+				return () => globalThis.clearTimeout(timer);
+			}, [highlightId, view, query, filter]);
+
+			React.useEffect(() => {
+				if (toast === undefined) return;
+				const timer = globalThis.setTimeout(() => setToast(undefined), 4000);
+				return () => globalThis.clearTimeout(timer);
+			}, [toast]);
+
+			const copyText = React.useCallback(
+				async (text, message) => {
+					try {
+						if (typeof navigator !== "undefined" && navigator.clipboard !== undefined && typeof navigator.clipboard.writeText === "function") {
+							await navigator.clipboard.writeText(text);
+							setToast(t("hostLogCopied") + " · " + message);
+							return;
+						}
+					} catch {
+						/* fall through to the failure hint */
+					}
+					setToast(t("hostLogCopyFailed"));
+				},
+				[t],
+			);
+
+			const closeWindow = props.onClose;
+
+			const openSession = React.useCallback(
+				(target) => {
+					try {
+						if (uiWorkspace !== undefined && uiWorkspace !== null && typeof uiWorkspace.openSession === "function") {
+							uiWorkspace.openSession(target);
+							if (typeof closeWindow === "function") closeWindow();
+							return true;
+						}
+					} catch {
+						/* navigation is best effort */
+					}
+					setToast(t("hostLogCopyFailed"));
+					return false;
+				},
+				[closeWindow, t, uiWorkspace],
+			);
+
+			const loadDetail = React.useCallback(
+				async (entry) => {
+					if (entry === undefined) return;
+					if (details[entry.approvalId] !== undefined) return;
+					const result = await fetchHostJson("detail", { sessionId, approvalId: entry.approvalId });
+					if (!aliveRef.current) return;
+					if (result.ok === true && result.body !== undefined && result.body.entry !== undefined) {
+						setDetails((previous) => ({ ...previous, [entry.approvalId]: result.body.entry }));
+					} else {
+						setDetails((previous) => ({ ...previous, [entry.approvalId]: entry }));
+					}
+				},
+				[details, sessionId],
+			);
+
+			const onExport = React.useCallback(
+				(kind) => {
+					const session = (log !== undefined && log.session !== undefined ? log.session : undefined) ?? (tree !== undefined ? tree.session : undefined);
+					const totals = (log !== undefined && log.totals !== undefined ? log.totals : undefined) ?? (tree !== undefined ? tree.totals : undefined);
+					const entries = log !== undefined && Array.isArray(log.entries) ? log.entries : [];
+					const turns = tree !== undefined && Array.isArray(tree.turns) ? tree.turns : [];
+					const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+					if (kind === "json") {
+						const ok = downloadTextFile("dsh-approval-log-" + stamp + ".json", "application/json", formatHostLogExport({ session, totals, entries, turns }));
+						setToast(ok ? t("hostLogExportJson") : t("logExportFailed"));
+						return;
+					}
+					const html = buildHtmlExport({
+						session,
+						totals,
+						entries,
+						turns,
+						now: Date.now(),
+						labels: {
+							title: t("hostLogExportTitle"),
+							all: t("logFilterAll"),
+							rejected: t("logFilterRejected"),
+							note: t("hostLogFilterNote"),
+							search: t("hostLogSearch"),
+							turn: t("hostLogTurn"),
+							user: t("hostLogUser"),
+							reply: t("hostLogFinalReply"),
+							approvals: t("hostLogViewList"),
+							reason: t("hostLogReason"),
+							noteLabel: t("hostLogNote"),
+							command: t("hostLogCommand"),
+							result: t("hostLogResult"),
+							details: t("hostLogDetail"),
+							exported: t("hostLogExportTitle"),
+						},
+					});
+					const ok = downloadTextFile("dsh-approval-log-" + stamp + ".html", "text/html;charset=utf-8", html);
+					setToast(ok ? t("hostLogExportHtml") : t("logExportHtmlFailed"));
+				},
+				[log, tree, t],
+			);
+
+			const entries = log !== undefined && Array.isArray(log.entries) ? log.entries : [];
+			const turns = tree !== undefined && Array.isArray(tree.turns) ? tree.turns : [];
+			const unsupported = (log !== undefined && log.unsupported === true) || (tree !== undefined && tree.unsupported === true);
+			const filteredEntries = entries.filter((entry) => hostEntryPassesFilter(entry, filter) && hostEntryMatches(entry, query));
+			const filteredTurns = turns
+				.map((turn) => ({ ...turn, approvals: (turn.approvals ?? []).filter((entry) => hostEntryPassesFilter(entry, filter) && hostEntryMatches(entry, query)) }))
+				.filter((turn) => hostTurnMatches(turn, query) && ((turn.approvals ?? []).length > 0 || (turn.userMessages ?? []).length > 0 || turn.finalReply !== undefined));
+			const sessionInfo = (log !== undefined ? log.session : undefined) ?? (tree !== undefined ? tree.session : undefined);
+			const totals = (log !== undefined ? log.totals : undefined) ?? (tree !== undefined ? tree.totals : undefined);
+			const matchCount = view === "tree" ? filteredTurns.reduce((sum, turn) => sum + (turn.approvals ?? []).length, 0) : filteredEntries.length;
+
+			const learnedTitles = React.useMemo(() => {
+				const map = new Map();
+				for (const session of sessions) {
+					if (session !== undefined && session !== null && typeof session.title === "string" && session.title !== "") map.set(session.id, session.title);
+				}
+				if (log !== undefined && log.session !== undefined && typeof log.session.title === "string" && log.session.title !== "") map.set(log.session.id, log.session.title);
+				if (tree !== undefined && tree.session !== undefined && typeof tree.session.title === "string" && tree.session.title !== "") map.set(tree.session.id, tree.session.title);
+				return map;
+			}, [sessions, log, tree]);
+			const titles = useSessionTitleMap(props.useSessions, learnedTitles);
+			const labelOf = (id) => {
+				const title = titles.get(id);
+				return typeof title === "string" && title !== "" ? title : shortSessionId(id);
+			};
+
+			const selectionOptions =
+				sessions.length > 0
+					? sessions
+					: sessionId === undefined
+						? []
+						: [{ id: sessionId, mtimeMs: undefined }];
+
+			const locate = (entry) => {
+				setFilter("all");
+				setQuery("");
+				setView("tree");
+				setHighlightId(entry.approvalId);
+				setToast(t("hostLogLocated", { turn: entry.turn ?? "?" }));
+			};
+
+			const renderCard = (entry, options) => {
+				const expanded = expandedId === entry.approvalId;
+				const detail = details[entry.approvalId];
+				const shown = detail !== undefined ? detail : entry;
+				const turn = entry.turn ?? options?.turn;
+				return h(
+					"article",
+					{
+						key: entry.approvalId,
+						id: "ard-ap-" + entry.approvalId,
+						style: hostCardStyleFor(entry, highlightId === entry.approvalId),
+						"data-approval-id": entry.approvalId,
+					},
+					h("div", { style: { fontWeight: 600 } }, entry.title ?? entry.toolName ?? ""),
+					h(
+						"div",
+						{ style: hostStyles.meta },
+						[entry.outcomeLabel, entry.cause === undefined ? undefined : entry.cause.label, formatLatency(entry.latencyMs), entry.turn === undefined ? undefined : t("hostLogTurn", { turn: entry.turn })]
+							.filter((part) => typeof part === "string" && part !== "")
+							.join(" · "),
+					),
+					entry.cause !== undefined && typeof entry.cause.detail === "string" && entry.cause.detail !== ""
+						? h("div", { style: hostStyles.meta }, t("hostLogReason") + "：" + entry.cause.detail)
+						: null,
+					typeof entry.note === "string" && entry.note !== "" ? h("div", { style: hostStyles.meta }, t("hostLogNote") + "：" + entry.note) : null,
+					entry.result !== undefined && typeof entry.result.status === "string"
+						? h("div", { style: hostStyles.meta }, t("hostLogResult") + "：" + entry.result.status + (typeof entry.result.preview === "string" && entry.result.preview !== "" ? " · " + entry.result.preview : ""))
+						: null,
+					h(
+						"div",
+						{ style: hostStyles.actions },
+						h(
+							"button",
+							{
+								type: "button",
+								style: settingsButtonStyle,
+								onClick: () => {
+									const next = expanded ? undefined : entry.approvalId;
+									setExpandedId(next);
+									if (next !== undefined) void loadDetail(entry);
+								},
+							},
+							expanded ? t("hostLogHideDetail") : t("hostLogDetail"),
+						),
+						h("button", { type: "button", style: settingsButtonStyle, onClick: () => void copyText(pickSearchSnippet(entry), t("hostLogCopySnippet")) }, t("hostLogCopySnippet")),
+						view === "list" ? h("button", { type: "button", style: settingsButtonStyle, onClick: () => locate(entry) }, t("hostLogLocate")) : null,
+						turn === undefined ? null : h("button", { type: "button", style: settingsButtonStyle, onClick: () => openSession(sessionId) }, t("hostLogOpenSession")),
+					),
+					expanded
+						? h(
+								"div",
+								{ style: { marginTop: 6 } },
+								typeof shown.reason === "string" && shown.reason !== "" ? h("pre", { style: { whiteSpace: "pre-wrap" } }, shown.reason) : null,
+								shown.operation !== undefined && typeof shown.operation.command === "string" && shown.operation.command !== ""
+									? h("pre", { style: { whiteSpace: "pre-wrap" } }, shown.operation.command)
+									: null,
+								shown.result !== undefined && typeof shown.result.full === "string" && shown.result.full !== ""
+									? h("pre", { style: { whiteSpace: "pre-wrap", maxHeight: 320, overflow: "auto" } }, shown.result.full)
+									: null,
+							)
+						: null,
+				);
+			};
+
+			let body;
+			if (status === "loading" && log === undefined) body = h("div", { style: settingsStatusStyle }, t("hostLogLoading"));
+			else if (status === "failed") body = h("div", { style: settingsRiskOffStyle }, t("hostLogFailed", { error: String(error) }));
+			else if (unsupported) body = h("div", { style: settingsRiskOffStyle }, t("hostLogUnsupported", { reason: String((log !== undefined && log.reason) || (tree !== undefined && tree.reason) || "") }));
+			else if (view === "tree") {
+				body =
+					filteredTurns.length === 0
+						? h("div", { style: settingsStatusStyle }, t("hostLogEmpty"))
+						: h(
+								"div",
+								null,
+								filteredTurns.map((turn) =>
+									h(
+										"section",
+										{ key: "turn-" + turn.turn, id: "ard-turn-" + turn.turn, style: hostStyles.turn },
+										h(
+											"div",
+											{ style: hostStyles.turnHead },
+											t("hostLogTurn", { turn: turn.turn }) + (turn.durationMs === undefined ? "" : " · " + formatLatency(turn.durationMs)) + (typeof turn.endReason === "string" ? " · " + turn.endReason : ""),
+										),
+										(turn.userMessages ?? []).map((message, index) => h("div", { key: "u" + index, style: hostStyles.userRow }, h("div", { style: hostStyles.userBubble }, message.text))),
+										(turn.approvals ?? []).map((entry) => renderCard(entry, { turn: turn.turn })),
+										turn.finalReply === undefined ? null : h("div", { style: hostStyles.reply }, turn.finalReply.text),
+									),
+								),
+							);
+			} else {
+				body =
+					filteredEntries.length === 0
+						? h("div", { style: settingsStatusStyle }, t("hostLogEmpty"))
+						: h("div", null, filteredEntries.map((entry) => renderCard(entry)));
+			}
+
+			const filterButtons = [
+				["all", t("logFilterAll")],
+				["allowed", t("logFilterAllowed")],
+				["rejected", t("logFilterRejected")],
+				["note", t("hostLogFilterNote")],
+			];
+
+			return h(
+				"div",
+				{ style: hostStyles.body },
+				h(
+					"div",
+					{ style: hostStyles.toolbar },
+					h("span", { style: settingsLabelStyle }, t("hostLogSession")),
+					h(
+						"select",
+						{
+							style: { maxWidth: 360, padding: "4px 6px" },
+							value: sessionId ?? "",
+							"aria-label": t("hostLogSession"),
+							onChange: (event) => {
+								setSessionId(event.target.value);
+								setLog(undefined);
+								setTree(undefined);
+								setDetails({});
+								setExpandedId(undefined);
+							},
+						},
+						selectionOptions.map((session) => h("option", { key: session.id, value: session.id }, labelOf(session.id) + (session.mtimeMs === undefined ? "" : " · " + formatClock(session.mtimeMs)))),
+					),
+					h("button", { type: "button", style: settingsButtonStyle, onClick: () => void refresh(sessionId) }, t("hostLogRefresh")),
+					[
+						["tree", t("hostLogViewTree")],
+						["list", t("hostLogViewList")],
+					].map(([value, label]) =>
+						h(
+							"button",
+							{
+								key: value,
+								type: "button",
+								style: view === value ? settingsButtonActiveStyle : settingsButtonStyle,
+								"aria-pressed": view === value,
+								onClick: () => setView(value),
+							},
+							label,
+						),
+					),
+				),
+				h(
+					"div",
+					{ style: hostStyles.toolbar },
+					filterButtons.map(([value, label]) =>
+						h(
+							"button",
+							{
+								key: "f-" + value,
+								type: "button",
+								style: filter === value ? settingsButtonActiveStyle : settingsButtonStyle,
+								"aria-pressed": filter === value,
+								onClick: () => setFilter(value),
+							},
+							label,
+						),
+					),
+					h("input", {
+						type: "search",
+						style: { flex: 1, minWidth: 180, padding: "5px 8px" },
+						placeholder: t("hostLogSearch"),
+						"aria-label": t("hostLogSearch"),
+						value: query,
+						onChange: (event) => setQuery(event.target.value),
+					}),
+					h("span", { style: hostStyles.meta }, t("hostLogMatches", { count: matchCount })),
+				),
+				h("div", { style: { ...hostStyles.meta, padding: "8px 14px 0" } },
+					[
+						sessionInfo === undefined ? undefined : sessionInfo.title ?? shortSessionId(sessionInfo.id),
+						totals === undefined ? undefined : t("hostLogTotal", { approvals: totals.approvals, turns: totals.turns, tools: totals.tools }),
+						log !== undefined && log.decode !== undefined ? log.decode.ms + " ms" : undefined,
+					]
+						.filter((part) => typeof part === "string" && part !== "")
+						.join(" · "),
+				),
+				h("div", { style: hostStyles.scroll }, body),
+				toast === undefined ? null : h("div", { style: hostStyles.toast }, toast),
+				h(
+					"div",
+					{ style: hostStyles.footer },
+					h(
+						"div",
+						{ style: logActionsStyle },
+						h("button", { type: "button", style: settingsButtonStyle, onClick: () => onExport("html") }, t("hostLogExportHtml")),
+						h("button", { type: "button", style: settingsButtonStyle, onClick: () => onExport("json") }, t("hostLogExportJson")),
+						h("button", { type: "button", style: settingsButtonStyle, onClick: () => void copyText(String(sessionId ?? ""), t("hostLogCopySession")) }, t("hostLogCopySession")),
+					),
+					h("div", { style: { ...settingsDescStyle, marginTop: 4 } }, t("hostLogExportHint")),
+				),
+			);
+		}
+
 		function apply(ctx) {
-			spikeProbe(ctx);
 			ctx.effect(() => ctx.locale.register(NS, { zh, en }), "approval-reason-dock: dictionaries");
 			ctx.slots.inject("shell.overlay", () =>
 				ctx.slots.register(
@@ -2020,7 +3020,7 @@ window.__ModuleLoader__.load({
 						id: "approval-reason-dock",
 						order: 20,
 						locale: NS,
-						inject: () => ({ remote: ctx.remote, uiSession: ctx.uiSession }),
+						inject: () => ({ remote: ctx.remote, uiSession: ctx.uiSession, uiWorkspace: ctx.uiWorkspace }),
 					},
 					ApprovalReasonDock,
 				),
@@ -2033,7 +3033,7 @@ window.__ModuleLoader__.load({
 						order: 60,
 						label: () => settingsNavLabel(ctx),
 						locale: NS,
-						inject: () => ({}),
+						inject: () => ({ uiSession: ctx.uiSession, uiWorkspace: ctx.uiWorkspace }),
 					},
 					SettingsSection,
 				),
@@ -2044,7 +3044,7 @@ window.__ModuleLoader__.load({
 		// Client SERVICE names, not package names. Cordis matches dotted paths:
 		// "remote" grants ctx.remote, "remote.session" grants ctx.remote.session
 		// (prompt lives there), and "uiSession" grants ctx.uiSession.
-		exports.inject = ["slots", "locale", "remote", "remote.session", "uiSession"];
+		exports.inject = ["slots", "locale", "remote", "remote.session", "uiSession", "uiWorkspace"];
 		/* Test-only surface: the sandbox harness drives these without a browser. */
 		exports.__internals = {
 			normalizeReason,
@@ -2110,6 +3110,23 @@ window.__ModuleLoader__.load({
 			en,
 			ApprovalReasonDock,
 			deliveredNoticeBlock,
+			// 0.4.0 host log helpers (test surface)
+			hostUrl,
+			hostEntryMatches,
+			hostTurnMatches,
+			hostEntryPassesFilter,
+			pickSearchSnippet,
+			formatLatency,
+			formatHostLogExport,
+			buildHtmlExport,
+			downloadTextFile,
+			HostLogPanel,
+			HostLogWindow,
+			hostStyles,
+			useSessionTitleMap,
+			getLogWindowState,
+			setLogWindowState,
+			subscribeLogWindow,
 		};
 		return module.exports;
 	},
