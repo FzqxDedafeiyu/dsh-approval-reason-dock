@@ -2576,6 +2576,46 @@ window.__ModuleLoader__.load({
 			return clicked;
 		}
 
+		/** Compact DOM inventory for the jump report. */
+		function revealInventory(turnNode) {
+			try {
+				const callIds = Array.from(document.querySelectorAll('[data-chat-call-id]')).map((element) => element.getAttribute('data-chat-call-id'));
+				const turns = Array.from(document.querySelectorAll('[data-chat-turn]')).map((element) => element.getAttribute('data-chat-turn'));
+				return {
+					groups: turnNode.querySelectorAll('[data-chat-group-key]').length,
+					buttons: turnNode.querySelectorAll('button, [role="button"], summary').length,
+					callIdsInTurn: Array.from(turnNode.querySelectorAll('[data-chat-call-id]')).map((element) => element.getAttribute('data-chat-call-id')).slice(0, 10),
+					callIdsInDoc: callIds.slice(0, 12),
+					turnsInDoc: Array.from(new Set(turns)).slice(-24),
+				};
+			} catch (error) {
+				return { error: String(error) };
+			}
+		}
+
+		/** Click icon-only disclosure headers (the process group chevron). */
+		function clickIconHeaders(turnNode, limit) {
+			const clicked = [];
+			try {
+				const candidates = Array.from(turnNode.querySelectorAll('button, [role="button"], summary'));
+				for (const candidate of candidates) {
+					if (clicked.length >= limit) break;
+					if (candidate.closest("a") !== null) continue;
+					const label = (candidate.textContent ?? "").trim();
+					if (label.length > 8) continue;
+					try {
+						candidate.click();
+						clicked.push(label.slice(0, 20));
+					} catch {
+						/* keep going */
+					}
+				}
+			} catch {
+				/* best effort */
+			}
+			return clicked;
+		}
+
 		async function ensureNodeVisible(node) {
 			for (let attempt = 0; attempt < 6; attempt += 1) {
 				if (node.getClientRects().length > 0) return true;
@@ -2676,11 +2716,12 @@ window.__ModuleLoader__.load({
 				const turnNode = turnSelector === undefined ? null : document.querySelector(turnSelector);
 				if (turnNode !== null) {
 					await ensureNodeVisible(turnNode);
-					if (turnExpansions < 2) {
+					if (turnExpansions < 3) {
 						const expandedGroups = expandTurnGroups(turnNode, 6);
+						const clickedHeaders = clickIconHeaders(turnNode, 3);
 						turnExpansions += 1;
-						if (expandedGroups.length > 0) {
-							record({ step: 'groups-expanded', clicked: expandedGroups });
+						record({ step: 'expand-attempt', expandedGroups, clickedHeaders, inventory: revealInventory(turnNode) });
+						if (expandedGroups.length > 0 || clickedHeaders.length > 0) {
 							await delay(300);
 							continue;
 						}
