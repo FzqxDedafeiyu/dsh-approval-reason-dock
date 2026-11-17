@@ -2727,7 +2727,18 @@ window.__ModuleLoader__.load({
 					if (node !== null) {
 						await ensureNodeVisible(node);
 						const clicked = openDisclosures(node, 2);
-						await delay(150);
+						try {
+							if (turn !== undefined && turn !== null) {
+								const processButton = document.querySelector('button[data-turn-process="' + attributeValue(turn) + '"]');
+								if (processButton !== null && processButton.getAttribute('aria-expanded') === 'false') {
+									processButton.click();
+									record({ step: 'turn-process-opened', turn });
+								}
+							}
+						} catch {
+							/* best effort */
+						}
+						await delay(200);
 						const centered = await centerNode(callSelector, 4500);
 						record({ step: 'call-centered', clicked, samples: centered.samples, last: centered.last });
 						report.ok = centered.last.inView === true;
@@ -3243,7 +3254,7 @@ window.__ModuleLoader__.load({
 						),
 						h("button", { type: "button", style: settingsButtonStyle, onClick: () => void copyText(pickSearchSnippet(entry), t("hostLogCopySnippet")) }, t("hostLogCopySnippet")),
 						view === "list" ? h("button", { type: "button", style: settingsButtonStyle, onClick: () => locate(entry) }, t("hostLogLocate")) : null,
-						turn === undefined ? null : h("button", { type: "button", style: settingsButtonStyle, onClick: () => openSession(sessionId, turn, entry.callId) }, t("hostLogOpenSession")),
+						turn === undefined ? null : h("button", { type: "button", style: settingsButtonStyle, onClick: () => { setExpandedId(entry.approvalId); void loadDetail(entry); openSession(sessionId, turn, entry.callId); } }, t("hostLogOpenSession")),
 					),
 					expanded
 						? h(
