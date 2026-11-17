@@ -2552,6 +2552,30 @@ window.__ModuleLoader__.load({
 		 * nothing. Open the hidden ancestor first, then report whether it now has
 		 * layout.
 		 */
+		/**
+		 * Collapsed step groups keep their tool cards unmounted; clicking each group
+		 * header brings the cards into the DOM so they can be found and opened.
+		 */
+		function expandTurnGroups(turnNode, limit) {
+			const clicked = [];
+			try {
+				const seats = Array.from(turnNode.querySelectorAll('[data-chat-group-key]')).slice(0, limit);
+				for (const seat of seats) {
+					const toggle = seat.querySelector('button, [role="button"], summary');
+					if (toggle === null || toggle.closest("a") !== null) continue;
+					try {
+						toggle.click();
+						clicked.push((toggle.textContent ?? "").trim().slice(0, 40));
+					} catch {
+						/* keep going */
+					}
+				}
+			} catch {
+				/* reading the DOM is best effort */
+			}
+			return clicked;
+		}
+
 		async function ensureNodeVisible(node) {
 			for (let attempt = 0; attempt < 6; attempt += 1) {
 				if (node.getClientRects().length > 0) return true;
@@ -2634,6 +2658,7 @@ window.__ModuleLoader__.load({
 			const callSelector = callId === undefined || callId === null ? undefined : '[data-chat-call-id="' + attributeValue(callId) + '"]';
 			const turnSelector = turn === undefined || turn === null ? undefined : '[data-chat-turn="' + attributeValue(turn) + '"]';
 			const deadline = Date.now() + 15000;
+			let turnExpansions = 0;
 			while (Date.now() < deadline) {
 				if (callSelector !== undefined) {
 					const node = document.querySelector(callSelector);
@@ -2651,6 +2676,15 @@ window.__ModuleLoader__.load({
 				const turnNode = turnSelector === undefined ? null : document.querySelector(turnSelector);
 				if (turnNode !== null) {
 					await ensureNodeVisible(turnNode);
+					if (turnExpansions < 2) {
+						const expandedGroups = expandTurnGroups(turnNode, 6);
+						turnExpansions += 1;
+						if (expandedGroups.length > 0) {
+							record({ step: 'groups-expanded', clicked: expandedGroups });
+							await delay(300);
+							continue;
+						}
+					}
 					const centered = await centerNode(turnSelector, 2500);
 					record({ step: 'turn-centered', samples: centered.samples, last: centered.last });
 					if (centered.last.inView === true) {
