@@ -2608,6 +2608,13 @@ window.__ModuleLoader__.load({
 
 		/** Body of the right-sidebar tab; the panel itself owns the layout. */
 		function LogTabBody(props) {
+			React.useEffect(() => {
+				try {
+					if (getLogWindowState().open === true) setLogWindowState({ open: false });
+				} catch {
+					/* the sidebar is the only surface that should stay open */
+				}
+			}, []);
 			return h(
 				"div",
 				{ style: { display: "flex", flexDirection: "column", height: "100%", minHeight: 0 } },
