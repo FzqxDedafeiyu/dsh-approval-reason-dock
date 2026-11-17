@@ -205,9 +205,13 @@ export async function runHostChecks({ check, equal }) {
     equal("unknown sessions answer 404", call(routes, "/dsh-approval-reason-dock/log", "?sessionId=session-missing").status, 404);
 
     const listed = call(routes, "/dsh-approval-reason-dock/sessions", "?limit=10");
-    equal("sessions route lists every log", listed.body.total, 3);
+    equal("sessions route reports every log on disk", listed.body.total, 3);
+    equal("sessions route only lists sessions with approvals", listed.body.sessions.length, 2);
+    equal("sessions route counts the approvals", listed.body.sessions.find((entry) => entry.id === "session-test")?.approvals, 2);
     equal("sessions route resolves the title from the first frame", listed.body.sessions.find((entry) => entry.id === "session-test")?.title, "测试会话");
-    check("sessions route is newest first", listed.body.sessions[0].mtimeMs >= listed.body.sessions[1].mtimeMs);
+    const listedAll = call(routes, "/dsh-approval-reason-dock/sessions", "?limit=10&only=all");
+    equal("sessions route can list everything", listedAll.body.sessions.length, 3);
+    check("sessions route is newest first", listedAll.body.sessions[0].mtimeMs >= listedAll.body.sessions[1].mtimeMs);
 
     const logPage = call(routes, "/dsh-approval-reason-dock/log", "?sessionId=session-test&limit=1");
     equal("log route reports the totals", logPage.body.totals.approvals, 2);

@@ -167,9 +167,10 @@ window.__ModuleLoader__.load({
 			hostLogExportTitle: "审批日志",
 			hostLogWindowTitle: "审批日志",
 			hostLogClose: "关闭",
-			hostLogOpenWindow: "打开审批日志窗口",
-			hostLogWindowHint: "在独立窗口里看会话树、审批清单、搜索与导出；窗口默认打开当前会话。",
+			hostLogOpenWindow: "在右侧栏打开",
+			hostLogWindowHint: "在右侧栏打开审批日志（会话树、清单、搜索、导出），跟随当前会话；侧栏不可用时退回独立窗口。",
 			hostLogFilterNote: "带说明",
+			hostLogApprovalsCount: "{count} 条审批",
 			hostLogExportHint: "单文件 HTML，可离线打开；含会话内容，导出即离开本机。",
 			logExportHtmlFailed: "导出失败：当前环境不支持文件下载。",
 			// 0.3.0 update check (registry metadata only)
@@ -310,9 +311,10 @@ window.__ModuleLoader__.load({
 			hostLogExportTitle: "Approval log",
 			hostLogWindowTitle: "Approval log",
 			hostLogClose: "Close",
-			hostLogOpenWindow: "Open approval log window",
-			hostLogWindowHint: "Browse the session tree, the approval list, search and exports in a separate window; it opens on the current session.",
+			hostLogOpenWindow: "Open in the sidebar",
+			hostLogWindowHint: "Opens the approval log in the right sidebar (session tree, list, search, exports) for the current session; falls back to a window when the sidebar is unavailable.",
 			hostLogFilterNote: "With note",
+			hostLogApprovalsCount: "{count} approvals",
 			hostLogExportHint: "Single-file HTML, opens offline; it contains session content, so exporting moves it off this machine.",
 			logExportHtmlFailed: "Export failed: file download is unavailable in this environment.",
 			// 0.3.0 update check (registry metadata only)
@@ -1981,7 +1983,7 @@ window.__ModuleLoader__.load({
 									{
 										type: "button",
 										style: settingsButtonStyle,
-										onClick: () => setLogWindowState({ open: true, sessionId: undefined }),
+										onClick: () => openApprovalLog(),
 									},
 									t("hostLogOpenWindow"),
 								),
@@ -2447,6 +2449,46 @@ window.__ModuleLoader__.load({
 		}
 
 		/* ---------------------------------------------- log window (theme-aware) */
+
+		const LOG_TAB_ID = "dsh-approval-reason-dock:approval-log";
+		const LOG_TAB_KIND = "approval-log";
+		/** Set by `apply` when the right sidebar accepts our tab type. */
+		let logTabOpener;
+
+		function setLogTabOpener(opener) {
+			logTabOpener = typeof opener === "function" ? opener : undefined;
+		}
+
+		/**
+		 * Open the approval log where the shell prefers it: the right sidebar tab
+		 * when available, otherwise the built-in window.
+		 */
+		function openApprovalLog() {
+			if (typeof logTabOpener === "function") {
+				try {
+					logTabOpener();
+					return "sidebar";
+				} catch {
+					/* fall through to the window */
+				}
+			}
+			setLogWindowState({ open: true, sessionId: undefined });
+			return "window";
+		}
+
+		/** Body of the right-sidebar tab; the panel itself owns the layout. */
+		function LogTabBody(props) {
+			return h(
+				"div",
+				{ style: { display: "flex", flexDirection: "column", height: "100%", minHeight: 0 } },
+				h(HostLogPanel, {
+					t: props.t,
+					uiSession: props.uiSession,
+					uiWorkspace: props.uiWorkspace,
+					useSessions: props.useSessions,
+				}),
+			);
+		}
 
 		let logWindowState = { open: false, sessionId: undefined };
 		const logWindowListeners = new Set();
@@ -2939,7 +2981,7 @@ window.__ModuleLoader__.load({
 								setExpandedId(undefined);
 							},
 						},
-						selectionOptions.map((session) => h("option", { key: session.id, value: session.id }, labelOf(session.id) + (session.mtimeMs === undefined ? "" : " · " + formatClock(session.mtimeMs)))),
+						selectionOptions.map((session) => h("option", { key: session.id, value: session.id }, labelOf(session.id) + (typeof session.approvals === "number" ? " · " + t("hostLogApprovalsCount", { count: session.approvals }) : "") + (session.mtimeMs === undefined ? "" : " · " + formatClock(session.mtimeMs)))),
 					),
 					h("button", { type: "button", style: settingsButtonStyle, onClick: () => void refresh(sessionId) }, t("hostLogRefresh")),
 					[
@@ -3013,6 +3055,46 @@ window.__ModuleLoader__.load({
 
 		function apply(ctx) {
 			ctx.effect(() => ctx.locale.register(NS, { zh, en }), "approval-reason-dock: dictionaries");
+			/*
+			 * The right sidebar is the preferred home: one docked tab per session.
+			 * Both registrations are optional, so a shell without the sidebar keeps
+			 * using the built-in window instead.
+			 */
+			try {
+				if (typeof ctx.inject === "function") ctx.inject(["sidebarRightTabs", "sidebarRight"], (scoped) => {
+					try {
+						const label = settingsNavLabel(ctx) === "settingsNav" ? "审批日志" : (() => {
+							try {
+								const translate = ctx.locale.bind(NS);
+								const text = translate("hostLogWindowTitle");
+								return typeof text === "string" && text !== "" ? text : "审批日志";
+							} catch {
+								return "审批日志";
+							}
+						})();
+						scoped.effect(
+							() => scoped.sidebarRightTabs.register({ id: LOG_TAB_ID, kind: LOG_TAB_KIND, title: label, keepMounted: true }),
+							"approval-reason-dock: log tab type",
+						);
+						ctx.slots.inject("sidebar.right.pane.tab", () =>
+							ctx.slots.register(
+								{
+									name: "sidebar.right.pane.tab",
+									key: LOG_TAB_ID,
+									locale: NS,
+									inject: () => ({ uiSession: ctx.uiSession, uiWorkspace: ctx.uiWorkspace }),
+								},
+								LogTabBody,
+							),
+						);
+						setLogTabOpener(() => scoped.sidebarRight.openTab(LOG_TAB_KIND));
+					} catch (error) {
+						console.warn("[dsh-approval-reason-dock] sidebar log tab unavailable:", error);
+					}
+				});
+			} catch (error) {
+				console.warn("[dsh-approval-reason-dock] sidebar services unavailable:", error);
+			}
 			ctx.slots.inject("shell.overlay", () =>
 				ctx.slots.register(
 					{
@@ -3122,6 +3204,11 @@ window.__ModuleLoader__.load({
 			downloadTextFile,
 			HostLogPanel,
 			HostLogWindow,
+			LogTabBody,
+			LOG_TAB_ID,
+			LOG_TAB_KIND,
+			openApprovalLog,
+			setLogTabOpener,
 			hostStyles,
 			useSessionTitleMap,
 			getLogWindowState,

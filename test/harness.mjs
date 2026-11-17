@@ -258,6 +258,7 @@ const expectedKeys = [
   "hostLogOpenWindow",
   "hostLogWindowHint",
   "hostLogFilterNote",
+  "hostLogApprovalsCount",
   // 0.3.0 update check
   "updateCheckLabel",
   "updateCheckDesc",
@@ -1992,7 +1993,7 @@ console.log("wiring");
 		panel = TestRenderer.create(
 			React.createElement(internals.HostLogPanel, {
 				t: zhText,
-				initialData: { sessions: [{ id: "s1" }], sessionId: "s1", log: panelLog, tree: panelTree },
+				initialData: { sessions: [{ id: "s1", approvals: 3 }], sessionId: "s1", log: panelLog, tree: panelTree },
 			}),
 		);
 	});
@@ -2006,6 +2007,17 @@ console.log("wiring");
 	includes("complete-log panel renders the totals", panelText, "共 1 条审批 · 1 轮 · 工具 2 次");
 	const panelOptions = panel.root.findAllByType("option");
 	check("complete-log session picker uses the known session title", panelOptions.length === 1 && String(panelOptions[0].props.children).includes("会话标题"));
+	check("complete-log session picker shows the approval count", panelOptions.length === 1 && String(panelOptions[0].props.children).includes("3 条审批"));
+	equal("complete-log tab id is stable", internals.LOG_TAB_ID, "dsh-approval-reason-dock:approval-log");
+	equal("complete-log tab kind is stable", internals.LOG_TAB_KIND, "approval-log");
+	let sidebarOpened = 0;
+	internals.setLogTabOpener(() => { sidebarOpened += 1; });
+	equal("approval log prefers the right sidebar", internals.openApprovalLog(), "sidebar");
+	equal("approval log calls the sidebar opener once", sidebarOpened, 1);
+	internals.setLogTabOpener(undefined);
+	equal("approval log falls back to the window", internals.openApprovalLog(), "window");
+	check("fallback opens the built-in window", internals.getLogWindowState().open === true);
+	internals.setLogWindowState({ open: false });
 	check("complete-log user bubbles align to the right", internals.hostStyles.userRow.justifyContent === "flex-end");
 	check("complete-log surfaces follow DSH theme tokens", internals.hostStyles.window.background.includes("--dsw-alias-bg-layer-1") && internals.hostStyles.card.background.includes("--dsw-alias-bg-layer-1"));
 	check("complete-log backdrop blocks the page behind it", internals.hostStyles.backdrop.position === "fixed" && internals.hostStyles.backdrop.zIndex > 10);
@@ -2039,7 +2051,7 @@ console.log("wiring");
 			React.createElement(internals.HostLogPanel, {
 				t: zhText,
 				initialView: "list",
-				initialData: { sessions: [{ id: "s1" }], sessionId: "s1", log: panelLog, tree: panelTree },
+				initialData: { sessions: [{ id: "s1", approvals: 3 }], sessionId: "s1", log: panelLog, tree: panelTree },
 			}),
 		);
 	});

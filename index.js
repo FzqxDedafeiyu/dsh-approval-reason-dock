@@ -238,7 +238,35 @@ function firstFrameTitle(file) {
   }
 }
 
-function listSessions(limit) {
+const SCAN_CAP = 240;
+const scanCache = new Map();
+
+/** Approval count + title for one session, cached by file stamp. */
+function scanSession(candidate) {
+  const cached = scanCache.get(candidate.file);
+  if (cached !== undefined && cached.mtimeMs === candidate.mtimeMs && cached.size === candidate.size) return cached;
+  let approvals = 0;
+  let title;
+  try {
+    const decoded = decodeEvents(candidate.file);
+    for (const event of decoded.events) {
+      if (event.type === "approval/asked") approvals += 1;
+      else if (event.type === "session/title" && typeof event.data?.title === "string" && event.data.title !== "") title = event.data.title;
+    }
+  } catch {
+    approvals = 0;
+  }
+  const info = { mtimeMs: candidate.mtimeMs, size: candidate.size, approvals, title };
+  scanCache.set(candidate.file, info);
+  while (scanCache.size > 400) {
+    const oldest = scanCache.keys().next().value;
+    if (oldest === undefined) break;
+    scanCache.delete(oldest);
+  }
+  return info;
+}
+
+function listSessions(limit, approvalsOnly) {
   const root = sessionsRoot();
   const out = [];
   for (const workspace of fs.readdirSync(root, { withFileTypes: true })) {
@@ -277,18 +305,40 @@ function listSessions(limit) {
     }
   }
   out.sort((left, right) => right.mtimeMs - left.mtimeMs);
-  const sliced = out.slice(0, limit);
-  return {
-    total: out.length,
-    sessions: sliced.map((session) => ({
-      id: session.id,
-      workspace: session.workspace,
-      mtimeMs: session.mtimeMs,
-      size: session.size,
-      version: session.version,
-      title: firstFrameTitle(session.file),
-    })),
-  };
+  if (approvalsOnly !== true) {
+    return {
+      total: out.length,
+      sessions: out.slice(0, limit).map((session) => ({
+        id: session.id,
+        workspace: session.workspace,
+        mtimeMs: session.mtimeMs,
+        size: session.size,
+        version: session.version,
+        title: firstFrameTitle(session.file),
+      })),
+    };
+  }
+  const sessions = [];
+  let scanned = 0;
+  for (const candidate of out) {
+    if (sessions.length >= limit || scanned >= SCAN_CAP) break;
+    /* Script-spawned sessions (mnemon runs/tasks) never carry approvals. */
+    if (candidate.id.startsWith("mnemon-")) continue;
+    scanned += 1;
+    const info = scanSession(candidate);
+    if (info.approvals > 0) {
+      sessions.push({
+        id: candidate.id,
+        workspace: candidate.workspace,
+        mtimeMs: candidate.mtimeMs,
+        size: candidate.size,
+        version: candidate.version,
+        title: info.title,
+        approvals: info.approvals,
+      });
+    }
+  }
+  return { total: out.length, scanned, approvalsOnly: true, sessions };
 }
 
 /* ------------------------------------------------------------------ decode */
@@ -702,9 +752,10 @@ export function apply(ctx) {
         host,
         `${PREFIX}/sessions`,
         serve((url) => {
-          const limit = intParam(url, "limit", 50, 1, 200);
+          const limit = intParam(url, "limit", 40, 1, 200);
+          const approvalsOnly = (url.searchParams.get("only") ?? "approvals") !== "all";
           try {
-            const listed = listSessions(limit);
+            const listed = listSessions(limit, approvalsOnly);
             return [200, { schema: 1, source: "host", ...listed }];
           } catch (error) {
             return [500, { error: "sessions-unavailable", message: String(error?.message ?? error) }];
