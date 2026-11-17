@@ -2579,6 +2579,45 @@ window.__ModuleLoader__.load({
 		 * Locate the tool call that asked for this approval, open its disclosure,
 		 * and hold it in view while the conversation finishes its own scrolling.
 		 */
+		/** Scroll one freshly queried node to the middle of the conversation. */
+		function centerOnce(selector) {
+			const node = document.querySelector(selector);
+			const scroller = document.querySelector('[data-conversation-scroll]');
+			if (node === null || scroller === null) return { found: false };
+			const scrollerRect = scroller.getBoundingClientRect();
+			const nodeRect = node.getBoundingClientRect();
+			const height = Math.min(nodeRect.height, scroller.clientHeight);
+			const delta = nodeRect.top - scrollerRect.top - (scroller.clientHeight - height) / 2;
+			if (Math.abs(delta) > 8) scroller.scrollTop += delta;
+			return {
+				found: true,
+				delta: Math.round(delta),
+				scrollTop: Math.round(scroller.scrollTop),
+				scrollHeight: scroller.scrollHeight,
+				clientHeight: scroller.clientHeight,
+				inView: nodeRect.top >= scrollerRect.top - 4 && nodeRect.bottom <= scrollerRect.bottom + 4,
+			};
+		}
+
+		/**
+		 * Keep a freshly queried node centred until the paged transcript settles.
+		 * Returns the last sample so the jump can report where it landed.
+		 */
+		async function centerNode(selector, ms) {
+			const samples = [];
+			const end = Date.now() + ms;
+			while (Date.now() < end) {
+				const sample = centerOnce(selector);
+				if (samples.length < 12) samples.push(sample);
+				await delay(250);
+			}
+			return { samples, last: samples[samples.length - 1] ?? { found: false } };
+		}
+
+		/**
+		 * Locate the tool call that asked for this approval, open its disclosure,
+		 * and hold it in view while the paged transcript settles.
+		 */
 		async function revealApproval(turn, callId) {
 			const report = { at: Date.now(), turn: turn ?? null, callId: callId ?? null, steps: [], ok: false, how: 'none' };
 			const record = (step) => {
@@ -2595,43 +2634,32 @@ window.__ModuleLoader__.load({
 			const callSelector = callId === undefined || callId === null ? undefined : '[data-chat-call-id="' + attributeValue(callId) + '"]';
 			const turnSelector = turn === undefined || turn === null ? undefined : '[data-chat-turn="' + attributeValue(turn) + '"]';
 			const deadline = Date.now() + 15000;
-			let turnHandled = false;
 			while (Date.now() < deadline) {
-				const callNode = callSelector === undefined ? null : document.querySelector(callSelector);
-				if (callNode !== null) {
-					const visible = await ensureNodeVisible(callNode);
-					const clicked = openDisclosures(callNode, 2);
-					await delay(150);
-					try {
-						const scroller = document.querySelector('[data-conversation-scroll]');
-						if (scroller !== null) scroller.dispatchEvent(new WheelEvent('wheel', { deltaY: -240, bubbles: true, cancelable: true }));
-					} catch {
-						/* a synthetic wheel is only a hint */
+				if (callSelector !== undefined) {
+					const node = document.querySelector(callSelector);
+					if (node !== null) {
+						await ensureNodeVisible(node);
+						const clicked = openDisclosures(node, 2);
+						await delay(150);
+						const centered = await centerNode(callSelector, 4500);
+						record({ step: 'call-centered', clicked, samples: centered.samples, last: centered.last });
+						report.ok = centered.last.inView === true;
+						report.how = 'call';
+						return report.ok;
 					}
-					scrollNodeIntoView(callNode);
-					const before = nodeMetrics(callNode);
-					record({ step: 'call-found', visible, clicked, before });
-					await holdNodeInView(callNode, 4000);
-					scrollNodeIntoView(callNode);
-					const after = nodeMetrics(callNode);
-					record({ step: 'held', after });
-					report.ok = after.inView === true;
-					report.how = 'call';
-					return report.ok;
 				}
 				const turnNode = turnSelector === undefined ? null : document.querySelector(turnSelector);
 				if (turnNode !== null) {
-					if (!turnHandled) {
-						const visible = await ensureNodeVisible(turnNode);
-						scrollNodeIntoView(turnNode);
-						turnHandled = true;
-						record({ step: 'turn-found', visible, metrics: nodeMetrics(turnNode) });
-						await delay(600);
-						continue;
+					await ensureNodeVisible(turnNode);
+					const centered = await centerNode(turnSelector, 2500);
+					record({ step: 'turn-centered', samples: centered.samples, last: centered.last });
+					if (centered.last.inView === true) {
+						report.ok = true;
+						report.how = 'turn';
+						return true;
 					}
-					report.ok = true;
-					report.how = 'turn';
-					return true;
+					await delay(200);
+					continue;
 				}
 				const scroller = document.querySelector('[data-conversation-scroll]');
 				if (scroller !== null) {
