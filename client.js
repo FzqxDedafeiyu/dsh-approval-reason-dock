@@ -2526,6 +2526,59 @@ window.__ModuleLoader__.load({
 		 * view. Falls back to the owning turn (data-chat-turn) when the call node
 		 * is not mounted yet. Read-only except for disclosure clicks.
 		 */
+		/** Viewport metrics for one conversation node, used by the jump report. */
+		function nodeMetrics(node) {
+			try {
+				const scroller = document.querySelector('[data-conversation-scroll]');
+				const rect = node.getBoundingClientRect();
+				const scrollerRect = scroller === null ? null : scroller.getBoundingClientRect();
+				return {
+					rects: node.getClientRects().length,
+					offsetParentNull: node.offsetParent === null,
+					top: Math.round(rect.top),
+					bottom: Math.round(rect.bottom),
+					scrollTop: scroller === null ? null : Math.round(scroller.scrollTop),
+					scrollHeight: scroller === null ? null : scroller.scrollHeight,
+					clientHeight: scroller === null ? null : scroller.clientHeight,
+					inView: scrollerRect === null ? null : rect.top >= scrollerRect.top - 4 && rect.bottom <= scrollerRect.bottom + 4,
+				};
+			} catch (error) {
+				return { error: String(error) };
+			}
+		}
+
+		/**
+		 * A node inside a collapsed process group has no box, so scrolling it does
+		 * nothing. Open the hidden ancestor first, then report whether it now has
+		 * layout.
+		 */
+		async function ensureNodeVisible(node) {
+			for (let attempt = 0; attempt < 6; attempt += 1) {
+				if (node.getClientRects().length > 0) return true;
+				const hidden = node.closest('[hidden], [data-turn-process-hidden="true"]');
+				if (hidden === null) return false;
+				const around = hidden.parentElement ?? hidden;
+				const toggles = Array.from(around.querySelectorAll('[aria-expanded="false"], [role="button"], button')).slice(0, 6);
+				let clicked = false;
+				for (const toggle of toggles) {
+					if (toggle.closest("a") !== null) continue;
+					try {
+						toggle.click();
+						clicked = true;
+					} catch {
+						/* keep trying the next one */
+					}
+				}
+				if (!clicked) return false;
+				await delay(200);
+			}
+			return node.getClientRects().length > 0;
+		}
+
+		/**
+		 * Locate the tool call that asked for this approval, open its disclosure,
+		 * and hold it in view while the conversation finishes its own scrolling.
+		 */
 		async function revealApproval(turn, callId) {
 			const report = { at: Date.now(), turn: turn ?? null, callId: callId ?? null, steps: [], ok: false, how: 'none' };
 			const record = (step) => {
@@ -2542,37 +2595,38 @@ window.__ModuleLoader__.load({
 			const callSelector = callId === undefined || callId === null ? undefined : '[data-chat-call-id="' + attributeValue(callId) + '"]';
 			const turnSelector = turn === undefined || turn === null ? undefined : '[data-chat-turn="' + attributeValue(turn) + '"]';
 			const deadline = Date.now() + 15000;
-			let lastScrolled = false;
+			let turnHandled = false;
 			while (Date.now() < deadline) {
 				const callNode = callSelector === undefined ? null : document.querySelector(callSelector);
 				if (callNode !== null) {
+					const visible = await ensureNodeVisible(callNode);
 					const clicked = openDisclosures(callNode, 2);
-					await delay(120);
+					await delay(150);
+					try {
+						const scroller = document.querySelector('[data-conversation-scroll]');
+						if (scroller !== null) scroller.dispatchEvent(new WheelEvent('wheel', { deltaY: -240, bubbles: true, cancelable: true }));
+					} catch {
+						/* a synthetic wheel is only a hint */
+					}
 					scrollNodeIntoView(callNode);
-					const outline = Array.from(callNode.querySelectorAll('button, [role="button"], summary, [aria-expanded]')).slice(0, 8).map((element) => ({ tag: element.tagName.toLowerCase(), role: element.getAttribute('role') ?? undefined, expanded: element.getAttribute('aria-expanded') ?? undefined, label: (element.textContent ?? '').trim().slice(0, 30) }));
-				report.ok = true;
-				report.how = 'call';
-				record({ step: 'call-found', clicked, outline, text: (callNode.textContent ?? '').trim().slice(0, 80) });
-				/* the shell keeps following the tail until the session settles */
-				await holdNodeInView(callNode, 4000);
-				scrollNodeIntoView(callNode);
-				record({ step: 'held' });
-				return true;
+					const before = nodeMetrics(callNode);
+					record({ step: 'call-found', visible, clicked, before });
+					await holdNodeInView(callNode, 4000);
+					scrollNodeIntoView(callNode);
+					const after = nodeMetrics(callNode);
+					record({ step: 'held', after });
+					report.ok = after.inView === true;
+					report.how = 'call';
+					return report.ok;
 				}
 				const turnNode = turnSelector === undefined ? null : document.querySelector(turnSelector);
 				if (turnNode !== null) {
-					const clicked = openDisclosures(turnNode, 3);
-					if (clicked.length > 0) {
-						record({ step: 'turn-disclosures-clicked', clicked });
-						await delay(250);
-						continue;
-					}
-					if (!lastScrolled) {
+					if (!turnHandled) {
+						const visible = await ensureNodeVisible(turnNode);
 						scrollNodeIntoView(turnNode);
-						record({ step: 'turn-found', expandedCall: false });
-						lastScrolled = true;
-						/* a mounted turn may still mount the call node on the next frame */
-						await delay(400);
+						turnHandled = true;
+						record({ step: 'turn-found', visible, metrics: nodeMetrics(turnNode) });
+						await delay(600);
 						continue;
 					}
 					report.ok = true;
