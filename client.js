@@ -1957,19 +1957,47 @@ window.__ModuleLoader__.load({
 				spikeProbe.ran = true;
 				const source = ctx !== undefined && ctx !== null ? ctx.uiSession?.current : undefined;
 				const binding = source !== undefined && source !== null && typeof source.getSnapshot === "function" ? source.getSnapshot() : undefined;
-				const sessionId = binding !== undefined && binding !== null && typeof binding.key === "string" ? binding.key : undefined;
+				const initialSessionId = binding !== undefined && binding !== null && typeof binding.key === "string" ? binding.key : undefined;
 				window.setTimeout(async () => {
-					const out = { schema: 1, at: Date.now(), sessionId: sessionId ?? null, steps: [] };
+					const out = { schema: 1, at: Date.now(), sessionId: initialSessionId ?? null, steps: [] };
+					let sessionId = initialSessionId;
+					if (sessionId === undefined) {
+						for (let attempt = 0; attempt < 12 && sessionId === undefined; attempt++) {
+							await new Promise((resolve) => window.setTimeout(resolve, 1000));
+							try {
+								const current = source !== undefined && source !== null && typeof source.getSnapshot === "function" ? source.getSnapshot() : undefined;
+								if (current !== undefined && current !== null && typeof current.key === "string") sessionId = current.key;
+							} catch {
+								/* keep polling */
+							}
+						}
+					}
+					out.sessionId = sessionId ?? null;
 					const call = async (label, path) => {
 						try {
 							const response = await fetch(path, { credentials: "same-origin" });
-							out.steps.push({ label, status: response.status, body: (await response.text()).slice(0, 4000) });
+							const body = (await response.text()).slice(0, 6000);
+							out.steps.push({ label, status: response.status, body });
+							return { response, body };
 						} catch (error) {
 							out.steps.push({ label, error: String(error) });
+							return undefined;
 						}
 					};
 					await call("health", "/dsh-approval-reason-dock/health");
-					await call("sessions", "/dsh-approval-reason-dock/sessions?limit=3");
+					if (sessionId === undefined) {
+						const listed = await call("sessions", "/dsh-approval-reason-dock/sessions?limit=5");
+						try {
+							const parsed = JSON.parse(listed.body);
+							const first = (parsed.sessions ?? []).find((entry) => typeof entry.id === "string" && entry.id.startsWith("session-")) ?? parsed.sessions?.[0];
+							if (first !== undefined) sessionId = first.id;
+						} catch {
+							/* no fallback available */
+						}
+					} else {
+						await call("sessions", "/dsh-approval-reason-dock/sessions?limit=3");
+					}
+					out.sessionId = sessionId ?? null;
 					await call("log", `/dsh-approval-reason-dock/log?limit=5${sessionId === undefined ? "" : `&sessionId=${encodeURIComponent(sessionId)}`}`);
 					try {
 						localStorage.setItem("dsh-approval-reason-dock:spike:v1", JSON.stringify(out));
