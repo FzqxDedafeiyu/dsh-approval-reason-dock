@@ -171,6 +171,8 @@ window.__ModuleLoader__.load({
 			hostLogWindowHint: "在右侧栏打开审批日志（会话树、清单、搜索、导出），跟随当前会话；侧栏不可用时退回独立窗口。",
 			hostLogFilterNote: "带说明",
 			hostLogApprovalsCount: "{count} 条审批",
+			hostLogSwitching: "正在切到该会话…",
+			hostLogLocateFailed: "已切到该会话，但没能自动滚动到第 {turn} 轮（可能还没加载）。",
 			hostLogExportHint: "单文件 HTML，可离线打开；含会话内容，导出即离开本机。",
 			logExportHtmlFailed: "导出失败：当前环境不支持文件下载。",
 			// 0.3.0 update check (registry metadata only)
@@ -315,6 +317,8 @@ window.__ModuleLoader__.load({
 			hostLogWindowHint: "Opens the approval log in the right sidebar (session tree, list, search, exports) for the current session; falls back to a window when the sidebar is unavailable.",
 			hostLogFilterNote: "With note",
 			hostLogApprovalsCount: "{count} approvals",
+			hostLogSwitching: "Switching to the session…",
+			hostLogLocateFailed: "Switched to the session, but turn {turn} could not be scrolled into view (it may not be loaded).",
 			hostLogExportHint: "Single-file HTML, opens offline; it contains session content, so exporting moves it off this machine.",
 			logExportHtmlFailed: "Export failed: file download is unavailable in this environment.",
 			// 0.3.0 update check (registry metadata only)
@@ -2448,10 +2452,63 @@ window.__ModuleLoader__.load({
 			}
 		}
 
+		function delay(ms) {
+			return new Promise((resolve) => globalThis.setTimeout(resolve, ms));
+		}
+
+		/**
+		 * Best-effort precise position: scroll the conversation to the turn that
+		 * owns an approval. The shell has no public scroll API, so this reads the
+		 * turn markers it already renders and walks older content into view; it
+		 * never edits the DOM and gives up quietly.
+		 */
+		async function revealConversationTurn(turn) {
+			if (typeof document === "undefined" || turn === undefined || turn === null) return false;
+			const target = String(turn);
+			const deadline = Date.now() + 12000;
+			while (Date.now() < deadline) {
+				const element = document.querySelector('[data-chat-turn="' + target + '"]');
+				if (element !== null) {
+					try {
+						element.scrollIntoView({ block: "center", behavior: "smooth" });
+					} catch {
+						try {
+							element.scrollIntoView();
+						} catch {
+							/* scrolling is best effort */
+						}
+					}
+					return true;
+				}
+				const scroller = document.querySelector("[data-conversation-scroll]");
+				if (scroller !== null) {
+					const next = Math.max(0, scroller.scrollTop - Math.max(200, scroller.clientHeight * 4));
+					if (next !== scroller.scrollTop) scroller.scrollTop = next;
+				}
+				await delay(350);
+			}
+			return false;
+		}
+
 		/* ---------------------------------------------- log window (theme-aware) */
 
 		const LOG_TAB_ID = "dsh-approval-reason-dock:approval-log";
 		const LOG_TAB_KIND = "approval-log";
+		/** Diagnostic trail for the optional sidebar wiring (localStorage only). */
+		const SIDEBAR_PROBE_KEY = "dsh-approval-reason-dock:sidebar:v1";
+		const sidebarSteps = [];
+		function recordSidebarStep(step) {
+			try {
+				sidebarSteps.push(step);
+				if (sidebarSteps.length > 40) sidebarSteps.shift();
+				if (typeof globalThis.localStorage !== "undefined" && globalThis.localStorage !== null) {
+					globalThis.localStorage.setItem(SIDEBAR_PROBE_KEY, JSON.stringify({ schema: 1, at: Date.now(), steps: sidebarSteps }));
+				}
+			} catch {
+				/* diagnostics must never break the plugin */
+			}
+		}
+
 		/** Set by `apply` when the right sidebar accepts our tab type. */
 		let logTabOpener;
 
@@ -2742,11 +2799,17 @@ window.__ModuleLoader__.load({
 			const closeWindow = props.onClose;
 
 			const openSession = React.useCallback(
-				(target) => {
+				(target, turn) => {
 					try {
 						if (uiWorkspace !== undefined && uiWorkspace !== null && typeof uiWorkspace.openSession === "function") {
 							uiWorkspace.openSession(target);
-							if (typeof closeWindow === "function") closeWindow();
+							if (typeof closeWindow === "function" && getLogWindowState().open === true) closeWindow();
+							setToast(t("hostLogSwitching"));
+							void (async () => {
+								const found = await revealConversationTurn(turn);
+								if (!aliveRef.current) return;
+								setToast(found ? t("hostLogLocated", { turn: turn === undefined ? "?" : turn }) : t("hostLogLocateFailed", { turn: turn === undefined ? "?" : turn }));
+							})();
 							return true;
 						}
 					} catch {
@@ -2902,7 +2965,7 @@ window.__ModuleLoader__.load({
 						),
 						h("button", { type: "button", style: settingsButtonStyle, onClick: () => void copyText(pickSearchSnippet(entry), t("hostLogCopySnippet")) }, t("hostLogCopySnippet")),
 						view === "list" ? h("button", { type: "button", style: settingsButtonStyle, onClick: () => locate(entry) }, t("hostLogLocate")) : null,
-						turn === undefined ? null : h("button", { type: "button", style: settingsButtonStyle, onClick: () => openSession(sessionId) }, t("hostLogOpenSession")),
+						turn === undefined ? null : h("button", { type: "button", style: settingsButtonStyle, onClick: () => openSession(sessionId, turn) }, t("hostLogOpenSession")),
 					),
 					expanded
 						? h(
@@ -3057,42 +3120,60 @@ window.__ModuleLoader__.load({
 			ctx.effect(() => ctx.locale.register(NS, { zh, en }), "approval-reason-dock: dictionaries");
 			/*
 			 * The right sidebar is the preferred home: one docked tab per session.
-			 * Both registrations are optional, so a shell without the sidebar keeps
+			 * Every step is recorded into localStorage so the registration can be
+			 * inspected without a devtools console; a shell without the sidebar keeps
 			 * using the built-in window instead.
 			 */
 			try {
-				if (typeof ctx.inject === "function") ctx.inject(["sidebarRightTabs", "sidebarRight"], (scoped) => {
-					try {
-						const label = settingsNavLabel(ctx) === "settingsNav" ? "审批日志" : (() => {
-							try {
-								const translate = ctx.locale.bind(NS);
-								const text = translate("hostLogWindowTitle");
-								return typeof text === "string" && text !== "" ? text : "审批日志";
-							} catch {
-								return "审批日志";
-							}
-						})();
-						scoped.effect(
-							() => scoped.sidebarRightTabs.register({ id: LOG_TAB_ID, kind: LOG_TAB_KIND, title: label, keepMounted: true }),
-							"approval-reason-dock: log tab type",
-						);
-						ctx.slots.inject("sidebar.right.pane.tab", () =>
-							ctx.slots.register(
-								{
-									name: "sidebar.right.pane.tab",
-									key: LOG_TAB_ID,
-									locale: NS,
-									inject: () => ({ uiSession: ctx.uiSession, uiWorkspace: ctx.uiWorkspace }),
-								},
-								LogTabBody,
-							),
-						);
-						setLogTabOpener(() => scoped.sidebarRight.openTab(LOG_TAB_KIND));
-					} catch (error) {
-						console.warn("[dsh-approval-reason-dock] sidebar log tab unavailable:", error);
-					}
-				});
+				recordSidebarStep({ step: "apply", hasInject: typeof ctx.inject, hasTabs: typeof ctx.sidebarRightTabs, hasRight: typeof ctx.sidebarRight });
+				if (typeof ctx.inject === "function")
+					ctx.inject(["sidebarRightTabs", "sidebarRight"], (scoped) => {
+						recordSidebarStep({ step: "injected", tabs: typeof scoped.sidebarRightTabs, right: typeof scoped.sidebarRight, slots: typeof ctx.slots });
+						try {
+							const translate = (() => {
+								try {
+									return ctx.locale.bind(NS);
+								} catch {
+									return undefined;
+								}
+							})();
+							const label = translate === undefined ? "\u5ba1\u6279\u65e5\u5fd7" : translate("hostLogWindowTitle");
+							scoped.effect(
+								() => scoped.sidebarRightTabs.register({ id: LOG_TAB_ID, kind: LOG_TAB_KIND, title: label, keepMounted: true }),
+								"approval-reason-dock: log tab type",
+							);
+							recordSidebarStep({ step: "registered" });
+							ctx.slots.inject("sidebar.right.pane.tab", () =>
+								ctx.slots.register(
+									{
+										name: "sidebar.right.pane.tab",
+										key: LOG_TAB_ID,
+										locale: NS,
+										inject: () => ({ uiSession: ctx.uiSession, uiWorkspace: ctx.uiWorkspace }),
+									},
+									LogTabBody,
+								),
+							);
+							recordSidebarStep({ step: "body-registered" });
+							setLogTabOpener(() => {
+								try {
+									const result = scoped.sidebarRight.openTab(LOG_TAB_KIND);
+									recordSidebarStep({ step: "openTab-called", pending: result !== null && typeof result === "object" && typeof result.then === "function" });
+									if (result !== null && typeof result === "object" && typeof result.then === "function") {
+										result.then(() => recordSidebarStep({ step: "openTab-ok" })).catch((error) => recordSidebarStep({ step: "openTab-rejected", message: String(error) }));
+									}
+								} catch (error) {
+									recordSidebarStep({ step: "openTab-error", message: String(error) });
+									throw error;
+								}
+							});
+						} catch (error) {
+							recordSidebarStep({ step: "register-error", message: String(error) });
+							console.warn("[dsh-approval-reason-dock] sidebar log tab unavailable:", error);
+						}
+					});
 			} catch (error) {
+				recordSidebarStep({ step: "inject-error", message: String(error) });
 				console.warn("[dsh-approval-reason-dock] sidebar services unavailable:", error);
 			}
 			ctx.slots.inject("shell.overlay", () =>
@@ -3208,6 +3289,7 @@ window.__ModuleLoader__.load({
 			LOG_TAB_ID,
 			LOG_TAB_KIND,
 			openApprovalLog,
+			revealConversationTurn,
 			setLogTabOpener,
 			hostStyles,
 			useSessionTitleMap,

@@ -259,6 +259,8 @@ const expectedKeys = [
   "hostLogWindowHint",
   "hostLogFilterNote",
   "hostLogApprovalsCount",
+  "hostLogSwitching",
+  "hostLogLocateFailed",
   // 0.3.0 update check
   "updateCheckLabel",
   "updateCheckDesc",
