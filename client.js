@@ -3405,8 +3405,82 @@ window.__ModuleLoader__.load({
 			);
 		}
 
+
+		/**
+		 * Temporary detector: records the conversation clicks the operator makes and
+		 * every attribute flip that follows, so the real disclosure control (and the
+		 * attribute that changes) can be read back from localStorage.
+		 */
+		function installToggleDetector() {
+			try {
+				if (typeof document === 'undefined' || typeof MutationObserver !== 'function') return;
+				if (globalThis.__ardToggleDetector === true) return;
+				globalThis.__ardToggleDetector = true;
+				const KEY = 'dsh-approval-reason-dock:toggle:v1';
+				const append = (entry) => {
+					try {
+						const raw = globalThis.localStorage.getItem(KEY);
+						const list = raw === null ? [] : JSON.parse(raw);
+						list.push(entry);
+						while (list.length > 80) list.shift();
+						globalThis.localStorage.setItem(KEY, JSON.stringify(list));
+					} catch {
+						/* detector only */
+					}
+				};
+				const describe = (element) => ({
+					tag: element.tagName === undefined ? undefined : element.tagName.toLowerCase(),
+					cls: String(element.className ?? '').slice(0, 70),
+					attrs: Array.from(element.attributes ?? [])
+						.filter((attribute) => attribute.name.startsWith('data-') || attribute.name === 'aria-expanded' || attribute.name === 'role')
+						.map((attribute) => attribute.name + '=' + String(attribute.value).slice(0, 40)),
+					text: (element.textContent ?? '').trim().slice(0, 50),
+				});
+				document.addEventListener('click', (event) => {
+					try {
+						const target = event.target;
+						if (target === null || target.closest === undefined) return;
+						if (target.closest('[data-conversation-scroll]') === null) return;
+						const chain = [];
+						let node = target;
+						for (let depth = 0; depth < 4 && node !== null; depth += 1) {
+							chain.push(describe(node));
+							node = node.parentElement;
+						}
+						append({ kind: 'click', at: Date.now(), chain });
+					} catch {
+						/* detector only */
+					}
+				}, true);
+				const observer = new MutationObserver((mutations) => {
+					for (const mutation of mutations) {
+						try {
+							if (mutation.type !== 'attributes') continue;
+							const element = mutation.target;
+							if (element === null || element.closest === undefined) continue;
+							if (element.closest('[data-conversation-scroll]') === null) continue;
+							append({
+								kind: 'attr',
+								at: Date.now(),
+								attribute: mutation.attributeName,
+								value: element.getAttribute(mutation.attributeName),
+								turn: element.getAttribute('data-turn-process') ?? element.closest('[data-chat-turn]')?.getAttribute('data-chat-turn'),
+								target: describe(element),
+							});
+						} catch {
+							/* detector only */
+						}
+					}
+				});
+				observer.observe(document.body, { attributes: true, subtree: true, attributeFilter: ['aria-expanded', 'data-open', 'data-turn-process-hidden', 'class', 'hidden'] });
+				append({ kind: 'installed', at: Date.now() });
+			} catch {
+				/* detector only */
+			}
+		}
 		function apply(ctx) {
 			ctx.effect(() => ctx.locale.register(NS, { zh, en }), "approval-reason-dock: dictionaries");
+			installToggleDetector();
 			/*
 			 * The right sidebar is the preferred home: one docked tab per session.
 			 * A shell without the sidebar services keeps using the built-in window (no
