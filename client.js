@@ -2582,6 +2582,7 @@ window.__ModuleLoader__.load({
 		const LOG_TAB_ID = "dsh-approval-reason-dock:approval-log";
 		const LOG_TAB_KIND = "approval-log";
 		/** Set by `apply` when the right sidebar accepts our tab type. */
+		let sidebarLogAvailable = false;
 		let logTabOpener;
 
 		function setLogTabOpener(opener) {
@@ -2592,14 +2593,19 @@ window.__ModuleLoader__.load({
 		 * Open the approval log where the shell prefers it: the right sidebar tab
 		 * when available, otherwise the built-in window.
 		 */
+		function setSidebarLogAvailable(value) {
+			sidebarLogAvailable = value === true;
+		}
+
 		function openApprovalLog() {
-			if (typeof logTabOpener === "function") {
+			if (sidebarLogAvailable === true && typeof logTabOpener === "function") {
 				try {
 					logTabOpener();
 					if (getLogWindowState().open === true) setLogWindowState({ open: false });
 					return "sidebar";
 				} catch {
-					/* fall through to the window */
+					if (getLogWindowState().open === true) setLogWindowState({ open: false });
+					return "failed";
 				}
 			}
 			setLogWindowState({ open: true, sessionId: undefined });
@@ -3229,6 +3235,7 @@ window.__ModuleLoader__.load({
 							LogTabBody,
 						),
 					);
+					sidebarLogAvailable = true;
 					setLogTabOpener(() => {
 						try {
 							const binding = (() => {
@@ -3366,6 +3373,7 @@ window.__ModuleLoader__.load({
 			LOG_TAB_ID,
 			LOG_TAB_KIND,
 			openApprovalLog,
+			setSidebarLogAvailable,
 			revealApproval,
 			openDisclosures,
 			setLogTabOpener,
