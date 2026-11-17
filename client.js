@@ -173,6 +173,7 @@ window.__ModuleLoader__.load({
 			hostLogApprovalsCount: "{count} 条审批",
 			hostLogSwitching: "正在切到该会话…",
 			hostLogLocateFailed: "已切到该会话，但没能自动滚动到第 {turn} 轮（可能还没加载）。",
+			hostLogFallback: "已切到该会话；会话内定位为尽力而为，命令与结果已在侧栏展开。",
 			hostLogExportHint: "单文件 HTML，可离线打开；含会话内容，导出即离开本机。",
 			logExportHtmlFailed: "导出失败：当前环境不支持文件下载。",
 			// 0.3.0 update check (registry metadata only)
@@ -319,6 +320,7 @@ window.__ModuleLoader__.load({
 			hostLogApprovalsCount: "{count} approvals",
 			hostLogSwitching: "Switching to the session…",
 			hostLogLocateFailed: "Switched to the session, but turn {turn} could not be scrolled into view (it may not be loaded).",
+			hostLogFallback: "Switched to the session; in-conversation positioning is best effort and the command/result are expanded in the sidebar.",
 			hostLogExportHint: "Single-file HTML, opens offline; it contains session content, so exporting moves it off this machine.",
 			logExportHtmlFailed: "Export failed: file download is unavailable in this environment.",
 			// 0.3.0 update check (registry metadata only)
@@ -2773,13 +2775,13 @@ window.__ModuleLoader__.load({
 							/* best effort */
 						}
 						await delay(200);
-						const settle = await waitForScrollSettle(2500);
+						const settle = await waitForScrollSettle(1200);
 						record({ step: 'scroll-settled', top: settle.top, settled: settle.settled });
-						const centered = await centerNode(callSelector, 4500);
+						const centered = await centerNode(callSelector, 2200);
 						record({ step: 'call-centered', clicked, samples: centered.samples, last: centered.last });
 						/* opening groups changes the layout after the first pass */
-						await delay(700);
-						const settled = await centerNode(callSelector, 2500);
+						await delay(500);
+						const settled = await centerNode(callSelector, 1200);
 						record({ step: 'call-settled', samples: settled.samples, last: settled.last });
 						report.ok = settled.last.inView === true;
 						report.how = 'call';
@@ -3162,9 +3164,14 @@ window.__ModuleLoader__.load({
 							if (typeof closeWindow === "function" && getLogWindowState().open === true) closeWindow();
 							setToast(t("hostLogSwitching"));
 							void (async () => {
-								const found = await revealApproval(turn, callId);
+								let found = false;
+								try {
+									found = await revealApproval(turn, callId);
+								} catch {
+									found = false;
+								}
 								if (!aliveRef.current) return;
-								setToast(found ? t("hostLogLocated", { turn: turn === undefined ? "?" : turn }) : t("hostLogLocateFailed", { turn: turn === undefined ? "?" : turn }));
+								setToast(found ? t("hostLogLocated", { turn: turn === undefined ? "?" : turn }) : t("hostLogFallback", { turn: turn === undefined ? "?" : turn }));
 							})();
 							return true;
 						}

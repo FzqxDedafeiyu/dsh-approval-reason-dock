@@ -261,6 +261,7 @@ const expectedKeys = [
   "hostLogApprovalsCount",
   "hostLogSwitching",
   "hostLogLocateFailed",
+  "hostLogFallback",
   // 0.3.0 update check
   "updateCheckLabel",
   "updateCheckDesc",
