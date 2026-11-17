@@ -2456,59 +2456,111 @@ window.__ModuleLoader__.load({
 			return new Promise((resolve) => globalThis.setTimeout(resolve, ms));
 		}
 
-		/**
-		 * Best-effort precise position: scroll the conversation to the turn that
-		 * owns an approval. The shell has no public scroll API, so this reads the
-		 * turn markers it already renders and walks older content into view; it
-		 * never edits the DOM and gives up quietly.
-		 */
-		async function revealConversationTurn(turn) {
-			if (typeof document === "undefined" || turn === undefined || turn === null) return false;
-			const target = String(turn);
-			const deadline = Date.now() + 12000;
-			while (Date.now() < deadline) {
-				const element = document.querySelector('[data-chat-turn="' + target + '"]');
-				if (element !== null) {
+		/** Escape a value for an attribute selector. */
+		function attributeValue(value) {
+			return String(value ?? '').replace(/["\\]/g, '\\$&');
+		}
+
+		function scrollNodeIntoView(node) {
+			try {
+				node.scrollIntoView({ block: 'center', behavior: 'smooth' });
+			} catch {
+				try {
+					node.scrollIntoView();
+				} catch {
+					/* scrolling is best effort */
+				}
+			}
+		}
+
+		/** Open collapsed disclosure controls inside one node; aria-expanded is the safe signal. */
+		function openDisclosures(root, limit) {
+			const clicked = [];
+			try {
+				const toggles = Array.from(root.querySelectorAll('[aria-expanded="false"]'));
+				for (const toggle of toggles) {
+					if (clicked.length >= limit) break;
+					if (toggle.closest('a') !== null) continue;
 					try {
-						element.scrollIntoView({ block: "center", behavior: "smooth" });
+						toggle.click();
+						clicked.push((toggle.textContent ?? '').trim().slice(0, 40));
 					} catch {
-						try {
-							element.scrollIntoView();
-						} catch {
-							/* scrolling is best effort */
-						}
+						/* a stubborn control must not stop the jump */
 					}
+				}
+			} catch {
+				/* reading the DOM is best effort */
+			}
+			return clicked;
+		}
+
+		/**
+		 * Best-effort precise position: find the tool call that asked for this
+		 * approval (data-chat-call-id), open its disclosure, and scroll it into
+		 * view. Falls back to the owning turn (data-chat-turn) when the call node
+		 * is not mounted yet. Read-only except for disclosure clicks.
+		 */
+		async function revealApproval(turn, callId) {
+			const report = { at: Date.now(), turn: turn ?? null, callId: callId ?? null, steps: [], ok: false, how: 'none' };
+			const record = (step) => {
+				report.steps.push(step);
+				try {
+					if (typeof globalThis.localStorage !== 'undefined' && globalThis.localStorage !== null) {
+						globalThis.localStorage.setItem('dsh-approval-reason-dock:reveal:v1', JSON.stringify({ schema: 1, ...report }));
+					}
+				} catch {
+					/* probe only */
+				}
+			};
+			if (typeof document === 'undefined') return false;
+			const callSelector = callId === undefined || callId === null ? undefined : '[data-chat-call-id="' + attributeValue(callId) + '"]';
+			const turnSelector = turn === undefined || turn === null ? undefined : '[data-chat-turn="' + attributeValue(turn) + '"]';
+			const deadline = Date.now() + 15000;
+			let lastScrolled = false;
+			while (Date.now() < deadline) {
+				const callNode = callSelector === undefined ? null : document.querySelector(callSelector);
+				if (callNode !== null) {
+					openDisclosures(callNode.parentElement ?? callNode, 3);
+					scrollNodeIntoView(callNode);
+					record({ step: 'call-found', text: (callNode.textContent ?? '').trim().slice(0, 80) });
+					report.ok = true;
+					report.how = 'call';
 					return true;
 				}
-				const scroller = document.querySelector("[data-conversation-scroll]");
+				const turnNode = turnSelector === undefined ? null : document.querySelector(turnSelector);
+				if (turnNode !== null) {
+					const clicked = openDisclosures(turnNode, 3);
+					if (clicked.length > 0) {
+						record({ step: 'turn-disclosures-clicked', clicked });
+						await delay(250);
+						continue;
+					}
+					if (!lastScrolled) {
+						scrollNodeIntoView(turnNode);
+						record({ step: 'turn-found', expandedCall: false });
+						lastScrolled = true;
+						/* a mounted turn may still mount the call node on the next frame */
+						await delay(400);
+						continue;
+					}
+					report.ok = true;
+					report.how = 'turn';
+					return true;
+				}
+				const scroller = document.querySelector('[data-conversation-scroll]');
 				if (scroller !== null) {
 					const next = Math.max(0, scroller.scrollTop - Math.max(200, scroller.clientHeight * 4));
 					if (next !== scroller.scrollTop) scroller.scrollTop = next;
 				}
 				await delay(350);
 			}
+			record({ step: 'timeout' });
 			return false;
 		}
-
 		/* ---------------------------------------------- log window (theme-aware) */
 
 		const LOG_TAB_ID = "dsh-approval-reason-dock:approval-log";
 		const LOG_TAB_KIND = "approval-log";
-		/** Diagnostic trail for the optional sidebar wiring (localStorage only). */
-		const SIDEBAR_PROBE_KEY = "dsh-approval-reason-dock:sidebar:v1";
-		const sidebarSteps = [];
-		function recordSidebarStep(step) {
-			try {
-				sidebarSteps.push(step);
-				if (sidebarSteps.length > 40) sidebarSteps.shift();
-				if (typeof globalThis.localStorage !== "undefined" && globalThis.localStorage !== null) {
-					globalThis.localStorage.setItem(SIDEBAR_PROBE_KEY, JSON.stringify({ schema: 1, at: Date.now(), steps: sidebarSteps }));
-				}
-			} catch {
-				/* diagnostics must never break the plugin */
-			}
-		}
-
 		/** Set by `apply` when the right sidebar accepts our tab type. */
 		let logTabOpener;
 
@@ -2799,14 +2851,14 @@ window.__ModuleLoader__.load({
 			const closeWindow = props.onClose;
 
 			const openSession = React.useCallback(
-				(target, turn) => {
+				(target, turn, callId) => {
 					try {
 						if (uiWorkspace !== undefined && uiWorkspace !== null && typeof uiWorkspace.openSession === "function") {
 							uiWorkspace.openSession(target);
 							if (typeof closeWindow === "function" && getLogWindowState().open === true) closeWindow();
 							setToast(t("hostLogSwitching"));
 							void (async () => {
-								const found = await revealConversationTurn(turn);
+								const found = await revealApproval(turn, callId);
 								if (!aliveRef.current) return;
 								setToast(found ? t("hostLogLocated", { turn: turn === undefined ? "?" : turn }) : t("hostLogLocateFailed", { turn: turn === undefined ? "?" : turn }));
 							})();
@@ -2965,7 +3017,7 @@ window.__ModuleLoader__.load({
 						),
 						h("button", { type: "button", style: settingsButtonStyle, onClick: () => void copyText(pickSearchSnippet(entry), t("hostLogCopySnippet")) }, t("hostLogCopySnippet")),
 						view === "list" ? h("button", { type: "button", style: settingsButtonStyle, onClick: () => locate(entry) }, t("hostLogLocate")) : null,
-						turn === undefined ? null : h("button", { type: "button", style: settingsButtonStyle, onClick: () => openSession(sessionId, turn) }, t("hostLogOpenSession")),
+						turn === undefined ? null : h("button", { type: "button", style: settingsButtonStyle, onClick: () => openSession(sessionId, turn, entry.callId) }, t("hostLogOpenSession")),
 					),
 					expanded
 						? h(
@@ -3120,12 +3172,11 @@ window.__ModuleLoader__.load({
 			ctx.effect(() => ctx.locale.register(NS, { zh, en }), "approval-reason-dock: dictionaries");
 			/*
 			 * The right sidebar is the preferred home: one docked tab per session.
-			 * Every step is recorded into localStorage so the registration can be
-			 * inspected without a devtools console; a shell without the sidebar keeps
-			 * using the built-in window instead.
+			 * A shell without the sidebar services keeps using the built-in window (no
+			 * registration step is user visible; the fallback is the same window as
+			 * before).
 			 */
 			try {
-				recordSidebarStep({ step: "apply", build: "r5", hasInject: typeof ctx.inject, hasTabs: typeof ctx.sidebarRightTabs, hasRight: typeof ctx.sidebarRight, slots: typeof ctx.slots });
 				if (ctx.sidebarRightTabs !== undefined && ctx.sidebarRightTabs !== null && typeof ctx.sidebarRightTabs.register === "function") {
 					const translate = (() => {
 						try {
@@ -3139,7 +3190,6 @@ window.__ModuleLoader__.load({
 						() => ctx.sidebarRightTabs.register({ id: LOG_TAB_ID, kind: LOG_TAB_KIND, title: () => label, keepMounted: true }),
 						"approval-reason-dock: log tab type",
 					);
-					recordSidebarStep({ step: "registered" });
 					ctx.slots.inject("sidebar.right.pane.tab", () =>
 						ctx.slots.register(
 							{
@@ -3151,7 +3201,6 @@ window.__ModuleLoader__.load({
 							LogTabBody,
 						),
 					);
-					recordSidebarStep({ step: "body-registered" });
 					setLogTabOpener(() => {
 						try {
 							const binding = (() => {
@@ -3163,22 +3212,17 @@ window.__ModuleLoader__.load({
 									return undefined;
 								}
 							})();
-							recordSidebarStep({ step: "openTab-start", sessionId: binding ?? null, hasOpenTabIn: typeof ctx.sidebarRight.openTabIn });
-							const result = binding !== undefined && typeof ctx.sidebarRight.openTabIn === "function" ? ctx.sidebarRight.openTabIn(binding, LOG_TAB_KIND) : ctx.sidebarRight.openTab(LOG_TAB_KIND);
-							recordSidebarStep({ step: "openTab-called", pending: result !== null && typeof result === "object" && typeof result.then === "function" });
+							if (binding !== undefined && typeof ctx.sidebarRight.openTabIn === "function") ctx.sidebarRight.openTabIn(binding, LOG_TAB_KIND);
+							else ctx.sidebarRight.openTab(LOG_TAB_KIND);
 							if (result !== null && typeof result === "object" && typeof result.then === "function") {
-								result.then(() => recordSidebarStep({ step: "openTab-ok" })).catch((error) => recordSidebarStep({ step: "openTab-rejected", message: String(error) }));
 							}
 						} catch (error) {
-							recordSidebarStep({ step: "openTab-error", message: String(error) });
 							throw error;
 						}
 					});
 				} else {
-					recordSidebarStep({ step: "no-tabs-service", tabs: typeof ctx.sidebarRightTabs });
 				}
 			} catch (error) {
-				recordSidebarStep({ step: "register-error", message: String(error) });
 				console.warn("[dsh-approval-reason-dock] sidebar log tab unavailable:", error);
 			}
 			ctx.slots.inject("shell.overlay", () =>
@@ -3294,7 +3338,8 @@ window.__ModuleLoader__.load({
 			LOG_TAB_ID,
 			LOG_TAB_KIND,
 			openApprovalLog,
-			revealConversationTurn,
+			revealApproval,
+			openDisclosures,
 			setLogTabOpener,
 			hostStyles,
 			useSessionTitleMap,
