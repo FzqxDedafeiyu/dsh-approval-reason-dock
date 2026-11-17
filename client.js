@@ -2682,7 +2682,24 @@ window.__ModuleLoader__.load({
 			return fallback;
 		}
 
-		/** Scroll one freshly queried node to the middle of the conversation. */
+		/** The shell restores its reading position after a session switch. */
+		async function waitForScrollSettle(ms) {
+			const end = Date.now() + ms;
+			let last = null;
+			let stable = 0;
+			while (Date.now() < end) {
+				const node = document.querySelector('[data-conversation-scroll]');
+				const top = node === null ? null : Math.round(node.scrollTop);
+				if (top !== null && top === last) stable += 150;
+				else stable = 0;
+				last = top;
+				if (stable >= 600) return { top, settled: true };
+				await delay(150);
+			}
+			return { top: last, settled: false };
+		}
+
+				/** Scroll one freshly queried node to the middle of the conversation. */
 		function centerOnce(selector) {
 			const node = findVisibleNode(selector);
 			const scroller = node === null ? null : node.closest('[data-conversation-scroll]');
@@ -2756,6 +2773,8 @@ window.__ModuleLoader__.load({
 							/* best effort */
 						}
 						await delay(200);
+						const settle = await waitForScrollSettle(2500);
+						record({ step: 'scroll-settled', top: settle.top, settled: settle.settled });
 						const centered = await centerNode(callSelector, 4500);
 						record({ step: 'call-centered', clicked, samples: centered.samples, last: centered.last });
 						/* opening groups changes the layout after the first pass */
