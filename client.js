@@ -2684,8 +2684,8 @@ window.__ModuleLoader__.load({
 
 		/** Scroll one freshly queried node to the middle of the conversation. */
 		function centerOnce(selector) {
-			const node = document.querySelector(selector);
-			const scroller = document.querySelector('[data-conversation-scroll]');
+			const node = findVisibleNode(selector);
+			const scroller = node === null ? null : node.closest('[data-conversation-scroll]');
 			if (node === null || scroller === null) return { found: false };
 			const scrollerRect = scroller.getBoundingClientRect();
 			const nodeRect = node.getBoundingClientRect();
@@ -2740,7 +2740,7 @@ window.__ModuleLoader__.load({
 			let turnExpansions = 0;
 			while (Date.now() < deadline) {
 				if (callSelector !== undefined) {
-					const node = document.querySelector(callSelector);
+					const node = findVisibleNode(callSelector);
 					if (node !== null) {
 						await ensureNodeVisible(node);
 						const clicked = openDisclosures(node, 2);
