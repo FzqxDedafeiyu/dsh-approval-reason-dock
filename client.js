@@ -2730,7 +2730,7 @@ window.__ModuleLoader__.load({
 						try {
 							if (turn !== undefined && turn !== null) {
 								const processButton = document.querySelector('button[data-turn-process="' + attributeValue(turn) + '"]');
-								if (processButton !== null && processButton.getAttribute('aria-expanded') === 'false') {
+								if (processButton !== null && processButton.getAttribute('data-open') === null && processButton.getAttribute('aria-expanded') !== 'true') {
 									processButton.click();
 									record({ step: 'turn-process-opened', turn });
 								}
@@ -2741,6 +2741,11 @@ window.__ModuleLoader__.load({
 						await delay(200);
 						const centered = await centerNode(callSelector, 4500);
 						record({ step: 'call-centered', clicked, samples: centered.samples, last: centered.last });
+						/* opening groups changes the layout after the first pass */
+						await delay(700);
+						const settled = await centerNode(callSelector, 2500);
+						record({ step: 'call-settled', samples: settled.samples, last: settled.last });
+						report.ok = settled.last.inView === true;
 						report.ok = centered.last.inView === true;
 						report.how = 'call';
 						return report.ok;
