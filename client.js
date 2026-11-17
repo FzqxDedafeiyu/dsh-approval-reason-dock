@@ -2461,6 +2461,14 @@ window.__ModuleLoader__.load({
 			return String(value ?? '').replace(/["\\]/g, '\\$&');
 		}
 
+		async function holdNodeInView(node, ms) {
+			const end = Date.now() + ms;
+			while (Date.now() < end) {
+				scrollNodeIntoView(node);
+				await delay(300);
+			}
+		}
+
 		function scrollNodeIntoView(node) {
 			try {
 				node.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -2542,10 +2550,14 @@ window.__ModuleLoader__.load({
 					await delay(120);
 					scrollNodeIntoView(callNode);
 					const outline = Array.from(callNode.querySelectorAll('button, [role="button"], summary, [aria-expanded]')).slice(0, 8).map((element) => ({ tag: element.tagName.toLowerCase(), role: element.getAttribute('role') ?? undefined, expanded: element.getAttribute('aria-expanded') ?? undefined, label: (element.textContent ?? '').trim().slice(0, 30) }));
-					record({ step: 'call-found', clicked, outline, text: (callNode.textContent ?? '').trim().slice(0, 80) });
-					report.ok = true;
-					report.how = 'call';
-					return true;
+				report.ok = true;
+				report.how = 'call';
+				record({ step: 'call-found', clicked, outline, text: (callNode.textContent ?? '').trim().slice(0, 80) });
+				/* the shell keeps following the tail until the session settles */
+				await holdNodeInView(callNode, 4000);
+				scrollNodeIntoView(callNode);
+				record({ step: 'held' });
+				return true;
 				}
 				const turnNode = turnSelector === undefined ? null : document.querySelector(turnSelector);
 				if (turnNode !== null) {
