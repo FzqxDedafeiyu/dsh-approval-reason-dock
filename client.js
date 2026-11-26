@@ -1307,6 +1307,9 @@ window.__ModuleLoader__.load({
 			const sessionTitle = useSessionsMaybe((value) => (approval === undefined ? undefined : sessionTitleOf(value, approval.sessionId)));
 			const seenKey = React.useRef(undefined);
 			const lastTarget = React.useRef(undefined);
+			/** Key of the approval currently rendered; async answers compare against it. */
+			const approvalKeyRef = React.useRef(undefined);
+			approvalKeyRef.current = approval === undefined ? undefined : approval.key;
 			// Synchronous duplicate-submit guard: `busy` only becomes true after a
 			// re-render, so two clicks in the same tick could both pass a state check.
 			const submittingRef = React.useRef(false);
@@ -1475,24 +1478,35 @@ window.__ModuleLoader__.load({
 							// kept, so the user can retry from the input view. An approval
 							// handled elsewhere has nothing left to retry: clear the draft.
 							if (result.delivery !== undefined && result.delivery.mode === "failed") {
-								setView("input");
-								setNotice({ kind: "error", text: t("deliveryFailed", { error: result.delivery.error }) });
+								// Another session may be on screen by now; its panel must
+								// not inherit this approval's error or view.
+								if (approvalKeyRef.current === target.key) {
+									setView("input");
+									setNotice({ kind: "error", text: t("deliveryFailed", { error: result.delivery.error }) });
+								}
 								return;
 							}
-							lastTarget.current = undefined;
 							rememberDraft(target.key, "");
+							if (approvalKeyRef.current === target.key) {
+								lastTarget.current = undefined;
+								setDraft("");
+								setNotice(null);
+								setView("input");
+							}
+							return;
+						}
+						// Answered: clear this approval's stored draft. The visible draft
+						// belongs to whichever approval is on screen now — a user who
+						// switched to another session while the answer was in flight keeps
+						// its text and its buttons.
+						rememberDraft(target.key, "");
+						if (approvalKeyRef.current === target.key) {
+							lastTarget.current = undefined;
 							setDraft("");
 							setNotice(null);
 							setView("input");
-							return;
+							setCollapsed(false);
 						}
-						// Answered: clear the draft and drop the panel with the approval.
-						lastTarget.current = undefined;
-						rememberDraft(target.key, "");
-						setDraft("");
-						setNotice(null);
-						setView("input");
-						setCollapsed(false);
 						const deliveryMode =
 							result.delivery !== undefined && result.delivery.mode !== "failed" ? result.delivery.mode : undefined;
 						// Allow side only: a delivered allow-with-note queues one notice.
@@ -1644,11 +1658,18 @@ window.__ModuleLoader__.load({
 										rememberDraft(approval.key, next);
 									},
 									onKeyDown: (event) => {
-										// Enter without Shift keeps the safe direction: reject with note.
-										if (event.key === "Enter" && event.shiftKey !== true) {
-											event.preventDefault();
-											void submit("rejected", true);
-										}
+										if (event.key !== "Enter" || event.shiftKey === true) return;
+										// A Chinese IME confirms its candidate list with Enter: that
+										// keystroke is composition input and must never submit.
+										const native = event.nativeEvent;
+										const composing =
+											event.isComposing === true ||
+											(native !== undefined && native !== null && native.isComposing === true) ||
+											event.keyCode === 229 ||
+											(native !== undefined && native !== null && native.keyCode === 229);
+										if (composing) return;
+										event.preventDefault();
+										void submit("rejected", true);
 									},
 								}),
 								h(

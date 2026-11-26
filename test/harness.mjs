@@ -943,6 +943,77 @@ function typeNote(renderer, value) {
   check("switching back restores the input view", !textOf(renderer).includes("确认允许这次执行？"));
 }
 
+// --- Enter during IME composition never submits --------------------------
+{
+  const events = [];
+  const target = makeTarget("approval:ime", "pwsh", events);
+  const renderer = mountDock({ target, remote: eventRemote({ ok: true }, events) });
+  typeNote(renderer, "组词中的说明");
+  const area = findTextarea(renderer);
+  let prevented = 0;
+  const press = (extra) => ({ key: "Enter", shiftKey: false, preventDefault: () => { prevented += 1; }, ...extra });
+
+  act(() => {
+    area.props.onKeyDown(press({ isComposing: true }));
+  });
+  equal("composing Enter answers nothing", answerOutcomes(events), []);
+  act(() => {
+    area.props.onKeyDown(press({ keyCode: 229, nativeEvent: { keyCode: 229 } }));
+  });
+  equal("IME keyCode 229 answers nothing", answerOutcomes(events), []);
+  equal("composing Enter is not preventDefaulted", prevented, 0);
+  check("composing Enter keeps the draft", findTextarea(renderer).props.value === "组词中的说明");
+
+  await act(async () => {
+    area.props.onKeyDown(press({}));
+  });
+  equal("plain Enter still rejects with the note", answerOutcomes(events), ["rejected"]);
+}
+
+// --- an answer landing after a session switch keeps the other draft ------
+{
+  const events = [];
+  let releaseAnswer;
+  const deferred = new Promise((resolve) => {
+    releaseAnswer = () => resolve({ ok: true });
+  });
+  const targetA = {
+    sessionId: "session-1",
+    pending: {
+      kind: "approval",
+      key: "approval:flight-a",
+      toolName: "pwsh",
+      answerable: true,
+      answer: () => deferred,
+    },
+  };
+  const targetB = makeTarget("approval:flight-b", "edit", events);
+  const statusMap = new Map([
+    ["session-1", { pendingInteraction: targetA.pending }],
+    ["session-2", { pendingInteraction: targetB.pending }],
+  ]);
+  const remote = eventRemote({ ok: true }, events);
+  const renderer = mountDock({ target: targetB, remote, currentSessionId: "session-2", statusMap });
+  typeNote(renderer, "乙草稿");
+  equal("B starts with its draft", findTextarea(renderer).props.value, "乙草稿");
+
+  rerenderDock(renderer, { target: targetA, remote, currentSessionId: "session-1", statusMap });
+  equal("switching to A loads A's empty draft", findTextarea(renderer).props.value, "");
+  clickSync(findButton(renderer, "拒绝"));
+  check("A's plain reject is in flight", findButton(renderer, "拒绝").props.disabled === true);
+
+  rerenderDock(renderer, { target: targetB, remote, currentSessionId: "session-2", statusMap });
+  equal("switching back shows B's draft while A is in flight", findTextarea(renderer).props.value, "乙草稿");
+
+  await act(async () => {
+    releaseAnswer();
+    await deferred;
+  });
+  equal("A's success keeps B's draft", findTextarea(renderer).props.value, "乙草稿");
+  check("B keeps its note buttons", hasButton(renderer, "拒绝并说明") && hasButton(renderer, "允许并说明"));
+  equal("A's stored draft is cleared", internals.recallDraft("approval:flight-a"), "");
+}
+
 /* ------------------------------------------------------- settings store */
 
 console.log("settings store");
