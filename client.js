@@ -1562,7 +1562,15 @@ window.__ModuleLoader__.load({
 				if (view !== "input" || focusInputPending.current !== true) return;
 				focusInputPending.current = false;
 				const node = textareaRef.current;
-				if (node !== null && node !== undefined && typeof node.focus === "function") node.focus();
+				if (node === null || node === undefined || typeof node.focus !== "function") return;
+				node.focus();
+				// focus() can land the caret at the start; continue typing from the end.
+				try {
+					const end = typeof node.value === "string" ? node.value.length : 0;
+					if (typeof node.setSelectionRange === "function") node.setSelectionRange(end, end);
+				} catch {
+					/* caret placement is best effort */
+				}
 			}, [view]);
 
 			// Confirmation view keyboard rules: Enter allows (matching the focused
