@@ -1306,6 +1306,9 @@ window.__ModuleLoader__.load({
 			const approval = React.useMemo(() => approvalFromStatus(status, currentSessionId), [status, currentSessionId]);
 			const useSessionsMaybe = typeof useSessions === "function" ? useSessions : () => undefined;
 			const sessionTitle = useSessionsMaybe((value) => (approval === undefined ? undefined : sessionTitleOf(value, approval.sessionId)));
+			const textareaRef = React.useRef(null);
+			/** Set when a user action returns to the input view and focus should follow. */
+			const focusInputPending = React.useRef(false);
 			const seenKey = React.useRef(undefined);
 			const lastTarget = React.useRef(undefined);
 			/** Key of the approval currently rendered; async answers compare against it. */
@@ -1455,7 +1458,10 @@ window.__ModuleLoader__.load({
 
 			const dismiss = React.useCallback(() => setNotice(null), []);
 
-			const cancelConfirm = React.useCallback(() => setView("input"), []);
+			const cancelConfirm = React.useCallback(() => {
+				focusInputPending.current = true;
+				setView("input");
+			}, []);
 
 			const submit = React.useCallback(
 				async (outcome, withNote) => {
@@ -1551,6 +1557,13 @@ window.__ModuleLoader__.load({
 				if (busy) return;
 				void submit("allowed-once", allowNote && draft !== "");
 			}, [allowNote, busy, draft, submit]);
+
+			React.useEffect(() => {
+				if (view !== "input" || focusInputPending.current !== true) return;
+				focusInputPending.current = false;
+				const node = textareaRef.current;
+				if (node !== null && node !== undefined && typeof node.focus === "function") node.focus();
+			}, [view]);
 
 			// Confirmation view keyboard rules: Enter allows (matching the focused
 			// confirm button), Esc cancels, and held keys never answer twice.
@@ -1685,6 +1698,7 @@ window.__ModuleLoader__.load({
 								notice === null ? null : noticeRow(t, notice, dismiss),
 								h("div", { style: hintStyle }, busy ? t("sending") : t("hint")),
 								h("textarea", {
+									ref: textareaRef,
 									style: inputStyle,
 									value: draft,
 									disabled: busy,
