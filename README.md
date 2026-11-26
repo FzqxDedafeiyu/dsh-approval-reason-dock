@@ -47,7 +47,7 @@ This plugin adds a small frame-wide panel on top of the host UI. It does **not**
 
 ## Settings
 
-The plugin registers a **Settings → Approval Note Dock** section with six controls. All are stored in the current browser (`localStorage`). The two 0.2.0 switches and the delivered-notice switch only change the **allow** path and its feedback; the approval log records both decisions locally, and the update check only talks to npm. **Reject with note always works and is not affected by these switches**.
+The plugin registers a **Settings → Approval Note Dock** section with seven controls. All are stored in the current browser (`localStorage`). The two 0.2.0 switches and the delivered-notice switch only change the **allow** path and its feedback; the approval log records both decisions locally, and the update check only talks to npm. **Reject with note always works and is not affected by these switches**.
 
 ### Allow with note
 
@@ -99,6 +99,22 @@ Risks:
 - On: approval details (including note text that may contain paths or command details) are stored in this browser's localStorage and never uploaded; exported files are yours to keep.
 - Off: records nothing (default).
 
+### Complete approval log (right sidebar)
+
+Default: **off**.
+
+- On: the settings section shows "Open in the sidebar", which docks an "Approval log" tab in the right sidebar (one per session; a shell without the sidebar falls back to a standalone window).
+- Source: the machine's own session log `session.v4.jsonl.zstd`, decoded on demand (nothing is written, watched or scanned in the background). That is why it can show **decisions taken in the built-in card**, plus the tool call and its result.
+- Views: a session tree by default (turn → user message → approval node → final reply) and a filterable approval list; search, outcome/note filters, and expanded details (raw reason, command, full result).
+- Locate: "Open in session" switches to that session and scrolls to the related tool call and opens it. DSH has no public scroll/disclosure API, so this is best effort — when it cannot land, the sidebar card expands the command and result for review, and "Copy search snippet" supports manual Ctrl+F.
+- Export: a single-file HTML (offline, searchable, anchored) and JSON (schema 1).
+- The session picker lists only **sessions that contain approvals** (script-run child sessions are skipped).
+
+Risks:
+
+- On: reads this machine's session logs and reuses DSH browser authentication for the routes; nothing leaves the machine, and exported files are yours to keep.
+- Off: no host log is read (default).
+
 ### Check for updates
 
 Default: **off**.
@@ -112,14 +128,14 @@ Risks:
 - On: opening this settings section queries the npm registry for this package's latest version (package name only).
 - Off: no network check at all (default).
 
-The 0.2.0 switches and delivered notices default to on; the approval log and update checks default to off. Stored in this browser (clearing site data restores the defaults).
+The 0.2.0 switches and delivered notices default to on; the local approval log, the complete approval log and update checks default to off. Stored in this browser (clearing site data restores the defaults).
 
 ## Non-invasive by design
 
 This is the plugin's core selling point: it **adds a layer; it does not change DSH's security architecture**.
 
-- **Client-only bundle.** No host half, no HTTP routes, no `tools/*` hooks — nothing of this plugin runs inside the DSH host process.
-- **Local by default.** `0.3.0` keeps the same client path: delivered notices are memory-only, the approval log is written to this browser's `localStorage` only (off by default, export explicit), and the update check reads only npm registry metadata and never installs. `index.js`, `exports.inject` and `dsh.client.inject` are unchanged.
+- **The host half is read-only.** `index.js` registers a few read-only GET routes in memory (`/sessions`, `/log`, `/tree`, `/detail`, `/stat`) that decode this machine's session logs on demand. No writes, no listeners, no background scan, and every request reuses DSH's browser authentication. The client does not call them while *Complete approval log* is off.
+- **Local by default.** Delivered notices are memory-only, the approval log is written to this browser's `localStorage` only (off by default, export explicit), and the update check reads only npm registry metadata and never installs.
 - **The built-in approval card is never replaced or edited.** The approval protocol, audit events, sandbox policy and permission checks stay exactly as shipped. The plugin only reads pending-approval metadata, calls the same `answer()` the built-in card calls (`allowed-once` / `rejected`), and delivers the note through the normal session prompt path.
 - **The plugin never widens authorization.** The allow confirmation spells this out: allowing runs the tool call exactly as the built-in card would; the note is a hint to the model, not an extra permission. The plugin cannot grant anything beyond the approval being answered.
 - **Fail-soft.** If the panel cannot render or crashes, approvals keep working through the built-in card with native behavior.
@@ -192,11 +208,12 @@ The bundle ships `cordis.patch.yml`, `index.js` (empty Host half), `client.js` (
 - The browser half uses DSH client internals: the `shell.overlay` slot, `uiSession` session-status interactions, and `remote.session.prompt`. These APIs are not a stable public contract; a Harness upgrade may require a plugin update.
 - If an internal API is missing, the panel stays hidden and approvals still work through the built-in card (fail-soft).
 - The confirmation view and the two-step allow flow are implemented in the plugin bundle itself; the built-in card's own buttons are unchanged.
+- The complete approval log decodes the host-internal `session.v4.jsonl.zstd` on demand; if a later DSH changes the format the route reports "unsupported" and the panel degrades to the local log. A host Node without zstd degrades the same way.
 - With the update check off (the default) the plugin sends no network requests; when it is on, opening the settings section fetches only the npm registry metadata for this package (package name only). It reads no session content beyond the pending approval metadata, and nothing is sent anywhere else.
 
 ## Privacy
 
-Whatever note you type — a rejection reason or an allow note — becomes a normal user message in the session log and model context (capped at 500 characters, plain text, never rendered as HTML), delivered through the ordinary session prompt path. It is not a private channel to the plugin: the host and the model treat it exactly like something you would have typed into the conversation. Nothing is sent anywhere else, and the plugin stores nothing outside the page. Two 0.3.0 features are explicit opt-ins at that boundary: the **approval log** (default off) keeps approval metadata — time, session title, tool name, reason/note text and outcome — in this browser's localStorage and never uploads it, and note text may contain paths or command details, so treat exported JSON as yours to keep; the **update check** (default off) requests only the npm registry metadata for this package (package name only) when you open the settings section.
+Whatever note you type — a rejection reason or an allow note — becomes a normal user message in the session log and model context (capped at 500 characters, plain text, never rendered as HTML), delivered through the ordinary session prompt path. It is not a private channel to the plugin: the host and the model treat it exactly like something you would have typed into the conversation. Nothing is sent anywhere else, and the plugin stores nothing outside the page. The 0.4.0 complete approval log (off by default) only reads this machine's session logs while the sidebar panel is open, and the data never leaves the machine. Two 0.3.0 features are explicit opt-ins at that boundary: the **approval log** (default off) keeps approval metadata — time, session title, tool name, reason/note text and outcome — in this browser's localStorage and never uploads it, and note text may contain paths or command details, so treat exported JSON as yours to keep; the **update check** (default off) requests only the npm registry metadata for this package (package name only) when you open the settings section.
 
 ## Uninstall
 
@@ -208,7 +225,7 @@ Remove the `dsh-approval-reason-dock` entry from `dsh.profile.bundles` (or use P
 node test/harness.mjs
 ```
 
-`node test/harness.mjs` runs 460 checks: it verifies the manifest/packaging shape, loads the real `client.js` factory, and drives the approval flows against a fake React/Cordis/slot environment — allow/reject with and without notes, note delivery before the answer, the steer→queue fallback, the allow confirmation view (cancel, `Esc`, `Enter`, repeated clicks), the delivery-failure blocking path, the settings store and settings section (defaults, persistence, toggles, the six-field schema and its 0.2.0 migration), the allow behavior matrix under both switches, the delivered-notice queue (steer/queue copy, two-notice cap, timer restart), the local approval-log store (caps, merge, filters, export, corrupt storage), the update checker and semver comparison, already-settled approvals, and the i18n/panel rendering. Component interactions render through `react-test-renderer` (dev-only). `npm run pack:check` verifies the published file list.
+`node test/harness.mjs` runs 604 checks (58 of them host-side: zstd fixtures, paging, bad frames, non-v4 degradation, path traversal, authentication, caching and session titles; Node 20 without zstd skips that group): it verifies the manifest/packaging shape, loads the real `client.js` factory, and drives the approval flows against a fake React/Cordis/slot environment — allow/reject with and without notes, note delivery before the answer, the steer→queue fallback, the allow confirmation view (cancel, `Esc`, `Enter`, repeated clicks), the delivery-failure blocking path, the settings store and settings section (defaults, persistence, toggles, the six-field schema and its 0.2.0 migration), the allow behavior matrix under both switches, the delivered-notice queue (steer/queue copy, two-notice cap, timer restart), the local approval-log store (caps, merge, filters, export, corrupt storage), the update checker and semver comparison, already-settled approvals, and the i18n/panel rendering. Component interactions render through `react-test-renderer` (dev-only). `npm run pack:check` verifies the published file list.
 
 Repository layout:
 

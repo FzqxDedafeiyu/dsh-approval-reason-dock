@@ -25,7 +25,7 @@
   .state-label + .panel { margin-bottom: 12px; }
   .panel { width: 344px; padding: 10px 13px 12px; border-radius: var(--radius-xl); border: 1px solid var(--border); background: var(--bg-2); color: var(--text); box-shadow: var(--shadow); }
 
-  /* 左侧：设置面板（六项控件、日志查看区、更新状态行） */
+  /* 左侧：设置面板（七项控件、日志查看区、更新状态行） */
   .left-col { position: absolute; left: 220px; top: 14px; width: 560px; }
   .settings { width: 100%; padding: 12px 14px 11px; }
   .settings-title { font-size: 15px; font-weight: 600; line-height: 1.3; }
@@ -78,6 +78,7 @@
   .head .tool { color: var(--text-3); font-weight: 400; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .head .collapse { margin-left: auto; padding: 0 4px; border: 0; background: transparent; color: #8a8a8a; font: inherit; line-height: 1; cursor: pointer; }
   .session { margin-bottom: 4px; color: var(--text-3); font-size: 12px; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .kbd { margin-left: 6px; opacity: .62; font-size: 10px; }
   .hint { margin-bottom: 6px; color: var(--text-2); font-size: 12px; line-height: 1.4; }
   textarea { display: block; width: 100%; min-height: 60px; resize: vertical; padding: 8px 10px; border-radius: var(--radius-md); border: 1px solid var(--border); background: var(--input-bg); color: var(--text); font: inherit; outline: none; }
   .actions { display: flex; align-items: center; gap: 8px; margin-top: 7px; }
@@ -103,12 +104,12 @@
       <div class="item">代码审查</div>
     </div>
 
-    <!-- 设置面板：六项控件；本样张中审批日志与更新检查为开启，便于展示查看区与状态行 -->
+    <!-- 设置面板：七项控件；本样张中审批日志与更新检查为开启，便于展示查看区与状态行 -->
     <div class="left-col">
-      <div class="state-label">设置 · 六项（本样张中审批日志与更新检查为开启）</div>
+      <div class="state-label">设置 · 七项（本样张中审批日志与更新检查为开启）</div>
       <div class="panel settings">
         <div class="settings-title">审批说明浮层</div>
-        <div class="settings-intro">控制允许带话、允许二次确认、送达提醒、审批日志与更新检查。拒绝带理由始终可用，不受这些开关影响。</div>
+        <div class="settings-intro">控制允许带话、允许二次确认、送达提醒、审批日志、完整审批日志与更新检查。拒绝带理由始终可用，不受这些开关影响。</div>
         <div class="divider"></div>
 
         <div class="switch-head">
@@ -173,6 +174,16 @@
         </div>
 
         <div class="switch-head">
+          <span class="switch-label">完整审批日志（只读宿主会话）</span>
+          <span class="checkbox" aria-hidden="true"></span>
+        </div>
+        <div class="switch-desc">按需读取本机会话日志，补全内置卡的决定、工具调用与执行结果；带会话树、搜索和 HTML 导出。</div>
+        <div class="risk">
+          <div>开启时：按会话只读本机 DSH 的会话日志（不写盘、不上传）；路由复用 DSH 浏览器鉴权。</div>
+          <div class="risk-off">关闭时：只看本插件自己记录的部分日志（默认）。</div>
+        </div>
+
+        <div class="switch-head">
           <span class="switch-label">检查新版本</span>
           <span class="checkbox" aria-hidden="true"></span>
         </div>
@@ -183,10 +194,10 @@
         </div>
         <div class="inline-row">
           <button class="mini-btn">立即检查</button>
-          <span class="status">已是最新版本（0.3.0）。</span>
+          <span class="status">已是最新版本（0.4.0）。</span>
         </div>
 
-        <div class="settings-default">0.2.0 两项与送达提醒默认开启；审批日志与更新检查默认关闭。设置保存在本机浏览器。</div>
+        <div class="settings-default">0.2.0 两项与送达提醒默认开启；审批日志、完整审批日志与更新检查默认关闭。设置保存在本机浏览器。</div>
       </div>
     </div>
 
@@ -210,11 +221,11 @@
           <button class="collapse" title="折叠">–</button>
         </div>
         <div class="session">会话：改造审批中文与拒绝理由</div>
-        <div class="hint">留一句说明（可选）；点允许后先送达当前对话，再提交审批。</div>
+        <div class="hint">留一句说明（可选）。Enter 换行，Ctrl+Y 允许、Ctrl+Enter 拒绝；确认框里 Enter 确认、Esc 取消。</div>
         <textarea>只改 docs/ 下的文件；先 --dry-run 试一遍。</textarea>
         <div class="actions">
-          <button class="primary">允许并说明</button>
-          <button class="ghost">拒绝并说明</button>
+          <button class="primary">允许并说明<span class="kbd">Ctrl+Y</span></button>
+          <button class="ghost">拒绝并说明<span class="kbd">Ctrl+Enter</span></button>
         </div>
       </div>
 
@@ -232,13 +243,13 @@
         <div class="warn-hint">部分同意或附条件放行，请点「拒绝并说明」。</div>
         <div class="note-preview">将附上说明：只改 docs/ 下的文件；先 --dry-run 试一遍。</div>
         <div class="actions">
-          <button class="danger">确认允许</button>
-          <button class="ghost">取消</button>
+          <button class="danger">确认允许<span class="kbd">Enter</span></button>
+          <button class="ghost">取消<span class="kbd">Esc</span></button>
         </div>
       </div>
     </div>
 
-    <div class="caption-bottom">0.3.0 · 送达提醒（最多 2 条、只放内存、默认 3 秒）· 六项设置 · 仅本机审批日志 · 更新检查只提示命令、不安装</div>
+    <div class="caption-bottom">0.4.0 · 右侧栏完整审批日志（只读宿主会话）· 会话树/搜索/导出 · 七项设置 · Enter 换行、Ctrl+Y 允许、Ctrl+Enter 拒绝</div>
   </div>
 </body>
 </html>

@@ -4,6 +4,37 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.0] - 2026-11-26
+
+### Added
+
+- **Complete approval log in the right sidebar.** *Complete approval log* (default off)
+  adds a read-only host half and an "Approval log" tab docked in the right sidebar:
+  a session tree (turn → user message → approval node → final reply), a searchable
+  and filterable approval list, expanded details (raw reason, command, full result),
+  "open in session" (best effort), "copy search snippet", and single-file HTML /
+  JSON export. The session picker lists only sessions that contain approvals.
+- **Read-only host routes.** `index.js` registers five same-origin GET routes
+  (`/sessions`, `/log`, `/tree`, `/detail`, `/stat`) that decode this machine's
+  `session.v4.jsonl.zstd` on demand. Nothing is written, watched, or scanned in the
+  background, and every request reuses DSH's browser authentication (no cookie → 401).
+
+### Changed
+
+- **Note box keyboard rules.** Enter inserts a newline; Ctrl+Enter rejects and Ctrl+Y
+  allows (both labelled on the buttons). The allow confirmation confirms with Enter
+  and cancels with Esc, held keys are ignored, and cancelling returns focus to the
+  note box with the caret at the end.
+- The README positioning changed from "client-only, no host code" to "read-only host
+  half that is only used by the opt-in complete log".
+
+### Fixed
+
+- Enter while an IME is composing no longer rejects the approval.
+- An answer that lands after a session switch no longer clears the other session's
+  draft or reverts its buttons.
+- Harness: 460 → **604 checks** (58 host-side; Node 20 without zstd skips that group).
+
 ## [0.3.0] - 2026-11-17
 
 ### Added

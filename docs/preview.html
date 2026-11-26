@@ -25,7 +25,7 @@
   .state-label + .panel { margin-bottom: 12px; }
   .panel { width: 344px; padding: 10px 13px 12px; border-radius: var(--radius-xl); border: 1px solid var(--border); background: var(--bg-2); color: var(--text); box-shadow: var(--shadow); }
 
-  /* left: the Settings section (six controls, log viewer, update status) */
+  /* left: the Settings section (seven controls, log viewer, update status) */
   .left-col { position: absolute; left: 220px; top: 14px; width: 560px; }
   .settings { width: 100%; padding: 12px 14px 11px; }
   .settings-title { font-size: 15px; font-weight: 600; line-height: 1.3; }
@@ -78,6 +78,7 @@
   .head .tool { color: var(--text-3); font-weight: 400; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .head .collapse { margin-left: auto; padding: 0 4px; border: 0; background: transparent; color: #8a8a8a; font: inherit; line-height: 1; cursor: pointer; }
   .session { margin-bottom: 4px; color: var(--text-3); font-size: 12px; line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .kbd { margin-left: 6px; opacity: .62; font-size: 10px; }
   .hint { margin-bottom: 6px; color: var(--text-2); font-size: 12px; line-height: 1.4; }
   textarea { display: block; width: 100%; min-height: 60px; resize: vertical; padding: 8px 10px; border-radius: var(--radius-md); border: 1px solid var(--border); background: var(--input-bg); color: var(--text); font: inherit; outline: none; }
   .actions { display: flex; align-items: center; gap: 8px; margin-top: 7px; }
@@ -103,12 +104,12 @@
       <div class="item">Code review</div>
     </div>
 
-    <!-- Settings section: six controls; the log and the update check are enabled in this sample -->
+    <!-- Settings section: seven controls; the log and the update check are enabled in this sample -->
     <div class="left-col">
-      <div class="state-label">Settings · six controls (approval log &amp; update check enabled for this sample)</div>
+      <div class="state-label">Settings · seven controls (approval log &amp; update check enabled for this sample)</div>
       <div class="panel settings">
         <div class="settings-title">Approval Note Dock</div>
-        <div class="settings-intro">Controls allow-with-note, allow confirmation, delivered notices, the approval log and update checks. Reject with a note always works and is not affected by these switches.</div>
+        <div class="settings-intro">Controls allow-with-note, allow confirmation, delivered notices, the local approval log, the complete approval log and update checks. Reject with a note always works and is not affected by these switches.</div>
         <div class="divider"></div>
 
         <div class="switch-head">
@@ -173,6 +174,16 @@
         </div>
 
         <div class="switch-head">
+          <span class="switch-label">Complete approval log (read-only session log)</span>
+          <span class="checkbox" aria-hidden="true"></span>
+        </div>
+        <div class="switch-desc">Reads this machine's session logs on demand to recover built-in decisions, tool calls and results, with a session tree, search and HTML export.</div>
+        <div class="risk">
+          <div>On: reads this machine's DSH session logs per session (read-only, never written or uploaded); routes reuse DSH browser authentication.</div>
+          <div class="risk-off">Off: only this plugin's own partial records (default).</div>
+        </div>
+
+        <div class="switch-head">
           <span class="switch-label">Check for updates</span>
           <span class="checkbox" aria-hidden="true"></span>
         </div>
@@ -210,11 +221,11 @@
           <button class="collapse" title="Collapse">–</button>
         </div>
         <div class="session">Session: Approval wording &amp; rejection reasons</div>
-        <div class="hint">Add a note (optional); it is delivered to the running turn before the approval is answered.</div>
+        <div class="hint">Add a note (optional). Enter inserts a newline; Ctrl+Y allows, Ctrl+Enter rejects; in the confirmation Enter confirms and Esc cancels.</div>
         <textarea>Only change files under docs/; run --dry-run first.</textarea>
         <div class="actions">
-          <button class="primary">Allow with note</button>
-          <button class="ghost">Reject with note</button>
+          <button class="primary">Allow with note<span class="kbd">Ctrl+Y</span></button>
+          <button class="ghost">Reject with note<span class="kbd">Ctrl+Enter</span></button>
         </div>
       </div>
 
@@ -232,13 +243,13 @@
         <div class="warn-hint">For partial or conditional approval, use "Reject with note".</div>
         <div class="note-preview">Note to send: Only change files under docs/; run --dry-run first.</div>
         <div class="actions">
-          <button class="danger">Confirm allow</button>
-          <button class="ghost">Cancel</button>
+          <button class="danger">Confirm allow<span class="kbd">Enter</span></button>
+          <button class="ghost">Cancel<span class="kbd">Esc</span></button>
         </div>
       </div>
     </div>
 
-    <div class="caption-bottom">0.3.0 · delivered notices (max 2, memory only, 3 s default) · six settings · local-only approval log · update check shows a command, never installs</div>
+    <div class="caption-bottom">0.4.0 · complete approval log in the right sidebar (read-only session log) · tree / search / export · seven settings · Enter newline, Ctrl+Y allow, Ctrl+Enter reject</div>
   </div>
 </body>
 </html>

@@ -2548,14 +2548,6 @@ window.__ModuleLoader__.load({
 			return String(value ?? '').replace(/["\\]/g, '\\$&');
 		}
 
-		async function holdNodeInView(node, ms) {
-			const end = Date.now() + ms;
-			while (Date.now() < end) {
-				scrollNodeIntoView(node);
-				await delay(300);
-			}
-		}
-
 		function scrollNodeIntoView(node) {
 			try {
 				node.scrollIntoView({ block: 'center', behavior: 'smooth' });
@@ -2614,26 +2606,6 @@ window.__ModuleLoader__.load({
 		 * is not mounted yet. Read-only except for disclosure clicks.
 		 */
 		/** Viewport metrics for one conversation node, used by the jump report. */
-		function nodeMetrics(node) {
-			try {
-				const scroller = document.querySelector('[data-conversation-scroll]');
-				const rect = node.getBoundingClientRect();
-				const scrollerRect = scroller === null ? null : scroller.getBoundingClientRect();
-				return {
-					rects: node.getClientRects().length,
-					offsetParentNull: node.offsetParent === null,
-					top: Math.round(rect.top),
-					bottom: Math.round(rect.bottom),
-					scrollTop: scroller === null ? null : Math.round(scroller.scrollTop),
-					scrollHeight: scroller === null ? null : scroller.scrollHeight,
-					clientHeight: scroller === null ? null : scroller.clientHeight,
-					inView: scrollerRect === null ? null : rect.top >= scrollerRect.top - 4 && rect.bottom <= scrollerRect.bottom + 4,
-				};
-			} catch (error) {
-				return { error: String(error) };
-			}
-		}
-
 		/**
 		 * A node inside a collapsed process group has no box, so scrolling it does
 		 * nothing. Open the hidden ancestor first, then report whether it now has
@@ -2664,45 +2636,7 @@ window.__ModuleLoader__.load({
 		}
 
 		/** Compact DOM inventory for the jump report. */
-		function revealInventory(turnNode) {
-			try {
-				const callIds = Array.from(document.querySelectorAll('[data-chat-call-id]')).map((element) => element.getAttribute('data-chat-call-id'));
-				const turns = Array.from(document.querySelectorAll('[data-chat-turn]')).map((element) => element.getAttribute('data-chat-turn'));
-				return {
-					groups: turnNode.querySelectorAll('[data-chat-group-key]').length,
-					buttons: turnNode.querySelectorAll('button, [role="button"], summary').length,
-					callIdsInTurn: Array.from(turnNode.querySelectorAll('[data-chat-call-id]')).map((element) => element.getAttribute('data-chat-call-id')).slice(0, 10),
-					callIdsInDoc: callIds.slice(0, 12),
-					turnsInDoc: Array.from(new Set(turns)).slice(-24),
-				};
-			} catch (error) {
-				return { error: String(error) };
-			}
-		}
-
 		/** Click icon-only disclosure headers (the process group chevron). */
-		function clickIconHeaders(turnNode, limit) {
-			const clicked = [];
-			try {
-				const candidates = Array.from(turnNode.querySelectorAll('button, [role="button"], summary'));
-				for (const candidate of candidates) {
-					if (clicked.length >= limit) break;
-					if (candidate.closest("a") !== null) continue;
-					const label = (candidate.textContent ?? "").trim();
-					if (label.length > 8) continue;
-					try {
-						candidate.click();
-						clicked.push(label.slice(0, 20));
-					} catch {
-						/* keep going */
-					}
-				}
-			} catch {
-				/* best effort */
-			}
-			return clicked;
-		}
-
 		/**
 		 * The chat binds useGroupAction to the member wrapper while it is hidden,
 		 * so a click on that wrapper is what opens the enclosing step group.
@@ -2826,115 +2760,59 @@ window.__ModuleLoader__.load({
 		 * and hold it in view while the paged transcript settles.
 		 */
 		async function revealApproval(turn, callId) {
-			const report = { at: Date.now(), turn: turn ?? null, callId: callId ?? null, steps: [], ok: false, how: 'none' };
-			const record = (step) => {
-				report.steps.push(step);
-				try {
-					if (typeof globalThis.localStorage !== 'undefined' && globalThis.localStorage !== null) {
-						globalThis.localStorage.setItem('dsh-approval-reason-dock:reveal:v1', JSON.stringify({ schema: 1, ...report }));
-					}
-				} catch {
-					/* probe only */
-				}
-			};
-			if (typeof document === 'undefined') return false;
+			if (typeof document === "undefined") return false;
 			const callSelector = callId === undefined || callId === null ? undefined : '[data-chat-call-id="' + attributeValue(callId) + '"]';
 			const turnSelector = turn === undefined || turn === null ? undefined : '[data-chat-turn="' + attributeValue(turn) + '"]';
-			const deadline = Date.now() + 15000;
-			let turnExpansions = 0;
+			const deadline = Date.now() + 12000;
+			let turnAttempts = 0;
 			while (Date.now() < deadline) {
 				if (callSelector !== undefined) {
 					const node = findVisibleNode(callSelector);
 					if (node !== null) {
 						await ensureNodeVisible(node);
-						const clicked = openDisclosures(node, 2);
+						openDisclosures(node, 2);
 						try {
-							if (turn !== undefined && turn !== null) {
-								const processButton = document.querySelector('button[data-turn-process="' + attributeValue(turn) + '"]');
-								if (processButton !== null && processButton.getAttribute('data-open') === null && processButton.getAttribute('aria-expanded') !== 'true') {
-									processButton.click();
-									record({ step: 'turn-process-opened', turn });
-								}
+							const processButton = turn === undefined || turn === null ? null : document.querySelector('button[data-turn-process="' + attributeValue(turn) + '"]');
+							if (
+								processButton !== null &&
+								processButton.getAttribute("data-open") === null &&
+								processButton.getAttribute("aria-expanded") !== "true"
+							) {
+								processButton.click();
 							}
 						} catch {
-							/* best effort */
+							/* opening the step group is best effort */
 						}
-						await delay(200);
-						const settle = await waitForScrollSettle(1200);
-						record({ step: 'scroll-settled', top: settle.top, settled: settle.settled });
-						const centered = await centerNode(callSelector, 2200);
-						record({ step: 'call-centered', clicked, samples: centered.samples, last: centered.last });
-						/* opening groups changes the layout after the first pass */
+						await delay(150);
+						await centerNode(callSelector, 2200);
 						await delay(500);
-						const settled = await centerNode(callSelector, 1200);
-						record({ step: 'call-settled', samples: settled.samples, last: settled.last });
-						report.ok = settled.last.inView === true;
-						report.how = 'call';
-						try {
-							const copies = Array.from(document.querySelectorAll(callSelector)).map((element) => {
-								const rect = element.getBoundingClientRect();
-								const scroller = element.closest('[data-conversation-scroll]');
-								const scrollerRect = scroller === null ? null : scroller.getBoundingClientRect();
-								return {
-									rects: element.getClientRects().length,
-									top: Math.round(rect.top),
-									bottom: Math.round(rect.bottom),
-									visible: element.offsetParent !== null,
-									scrollerHeight: scroller === null ? null : scroller.clientHeight,
-									scrollerTop: scrollerRect === null ? null : Math.round(scrollerRect.top),
-									inThisScroller: scrollerRect === null ? null : rect.top >= scrollerRect.top - 4 && rect.bottom <= scrollerRect.bottom + 4,
-								};
-							});
-							const scrollers = Array.from(document.querySelectorAll('[data-conversation-scroll]')).map((element) => ({
-								clientHeight: element.clientHeight,
-								scrollHeight: element.scrollHeight,
-								top: Math.round(element.getBoundingClientRect().top),
-								visible: element.getClientRects().length > 0,
-							}));
-							record({ step: 'copies', copies, scrollers });
-						} catch (error) {
-							record({ step: 'copies-error', message: String(error) });
-						}
-						await delay(1500);
-						record({ step: 'drift', later: centerOnce(callSelector) });
-						return report.ok;
+						const settled = await centerNode(callSelector, 1400);
+						if (settled.last.inView === true) return true;
 					}
 				}
 				const turnNode = turnSelector === undefined ? null : findVisibleNode(turnSelector);
 				if (turnNode !== null) {
 					await ensureNodeVisible(turnNode);
-					if (turnExpansions < 3) {
-						const expandedGroups = expandTurnGroups(turnNode, 6);
-						const clickedHeaders = [];
-						const clickedHidden = expandHiddenProcesses(turnNode, 3);
-						turnExpansions += 1;
-						record({ step: 'expand-attempt', expandedGroups, clickedHeaders, clickedHidden, inventory: revealInventory(turnNode) });
-						if (expandedGroups.length > 0 || clickedHeaders.length > 0 || clickedHidden.length > 0) {
-							await delay(300);
-							continue;
-						}
+					if (turnAttempts < 3) {
+						expandTurnGroups(turnNode, 6);
+						expandHiddenProcesses(turnNode, 3);
+						turnAttempts += 1;
+						await delay(300);
+						continue;
 					}
-					const centered = await centerNode(turnSelector, 2500);
-					record({ step: 'turn-centered', samples: centered.samples, last: centered.last });
-					if (centered.last.inView === true) {
-						report.ok = true;
-						report.how = 'turn';
-						return true;
-					}
-					await delay(200);
-					continue;
+					const centered = await centerNode(turnSelector, 1500);
+					if (centered.last.inView === true) return true;
 				}
-				const scroller = document.querySelector('[data-conversation-scroll]');
+				const scroller = document.querySelector("[data-conversation-scroll]");
 				if (scroller !== null) {
 					const next = Math.max(0, scroller.scrollTop - Math.max(200, scroller.clientHeight * 4));
 					if (next !== scroller.scrollTop) scroller.scrollTop = next;
 				}
-				await delay(350);
+				await delay(300);
 			}
-			record({ step: 'timeout' });
 			return false;
 		}
-		/* ---------------------------------------------- log window (theme-aware) */
+				/* ---------------------------------------------- log window (theme-aware) */
 
 		const LOG_TAB_ID = "dsh-approval-reason-dock:approval-log";
 		const LOG_TAB_KIND = "approval-log";
@@ -3565,81 +3443,8 @@ window.__ModuleLoader__.load({
 		}
 
 
-		/**
-		 * Temporary detector: records the conversation clicks the operator makes and
-		 * every attribute flip that follows, so the real disclosure control (and the
-		 * attribute that changes) can be read back from localStorage.
-		 */
-		function installToggleDetector() {
-			try {
-				if (typeof document === 'undefined' || typeof MutationObserver !== 'function') return;
-				if (globalThis.__ardToggleDetector === true) return;
-				globalThis.__ardToggleDetector = true;
-				const KEY = 'dsh-approval-reason-dock:toggle:v1';
-				const append = (entry) => {
-					try {
-						const raw = globalThis.localStorage.getItem(KEY);
-						const list = raw === null ? [] : JSON.parse(raw);
-						list.push(entry);
-						while (list.length > 80) list.shift();
-						globalThis.localStorage.setItem(KEY, JSON.stringify(list));
-					} catch {
-						/* detector only */
-					}
-				};
-				const describe = (element) => ({
-					tag: element.tagName === undefined ? undefined : element.tagName.toLowerCase(),
-					cls: String(element.className ?? '').slice(0, 70),
-					attrs: Array.from(element.attributes ?? [])
-						.filter((attribute) => attribute.name.startsWith('data-') || attribute.name === 'aria-expanded' || attribute.name === 'role')
-						.map((attribute) => attribute.name + '=' + String(attribute.value).slice(0, 40)),
-					text: (element.textContent ?? '').trim().slice(0, 50),
-				});
-				document.addEventListener('click', (event) => {
-					try {
-						const target = event.target;
-						if (target === null || target.closest === undefined) return;
-						if (target.closest('[data-conversation-scroll]') === null) return;
-						const chain = [];
-						let node = target;
-						for (let depth = 0; depth < 4 && node !== null; depth += 1) {
-							chain.push(describe(node));
-							node = node.parentElement;
-						}
-						append({ kind: 'click', at: Date.now(), chain });
-					} catch {
-						/* detector only */
-					}
-				}, true);
-				const observer = new MutationObserver((mutations) => {
-					for (const mutation of mutations) {
-						try {
-							if (mutation.type !== 'attributes') continue;
-							const element = mutation.target;
-							if (element === null || element.closest === undefined) continue;
-							if (element.closest('[data-conversation-scroll]') === null) continue;
-							append({
-								kind: 'attr',
-								at: Date.now(),
-								attribute: mutation.attributeName,
-								value: element.getAttribute(mutation.attributeName),
-								turn: element.getAttribute('data-turn-process') ?? element.closest('[data-chat-turn]')?.getAttribute('data-chat-turn'),
-								target: describe(element),
-							});
-						} catch {
-							/* detector only */
-						}
-					}
-				});
-				observer.observe(document.body, { attributes: true, subtree: true, attributeFilter: ['aria-expanded', 'data-open', 'data-turn-process-hidden', 'class', 'hidden'] });
-				append({ kind: 'installed', at: Date.now() });
-			} catch {
-				/* detector only */
-			}
-		}
 		function apply(ctx) {
 			ctx.effect(() => ctx.locale.register(NS, { zh, en }), "approval-reason-dock: dictionaries");
-			installToggleDetector();
 			/*
 			 * The right sidebar is the preferred home: one docked tab per session.
 			 * A shell without the sidebar services keeps using the built-in window (no

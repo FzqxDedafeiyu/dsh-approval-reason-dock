@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "Approval Note Dock",
-    "description": "Adds an optional note to both approval decisions — allow or reject — and asks for confirmation before an allow runs; the note enters the running turn before the approval is answered. 0.3.0 adds optional delivered notices, a browser-local approval log (off by default) and an update check that never installs."
+    "description": "Adds an optional note to both approval decisions and confirms every allow before it runs; the note enters the running turn before the approval is answered. 0.4.0 adds a complete approval log in the right sidebar (read-only session log, tree/search/locate/export) and moves shortcuts to Enter = newline, Ctrl+Y = allow, Ctrl+Enter = reject."
   }
 }
