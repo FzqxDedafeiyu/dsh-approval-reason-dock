@@ -44,7 +44,7 @@ window.__ModuleLoader__.load({
 
 		const zh = {
 			title: "审批待处理",
-			hint: "留一句说明（可选）；点允许后先送达当前对话，再提交审批。",
+			hint: "留一句说明（可选）。Enter 换行，Ctrl+Y 允许、Ctrl+Enter 拒绝；确认框里 Enter 确认、Esc 取消。点允许后先送达当前对话，再提交审批。",
 			placeholder: "例如：只改 docs/ 下的文件；先 --dry-run 试一遍。",
 			allowPlain: "允许一次",
 			allowWithNote: "允许并说明",
@@ -191,7 +191,7 @@ window.__ModuleLoader__.load({
 
 		const en = {
 			title: "Approval pending",
-			hint: "Add a note (optional); it is delivered to the running turn before the approval is answered.",
+			hint: "Add a note (optional). Enter inserts a newline; Ctrl+Y allows, Ctrl+Enter rejects; in the confirmation Enter confirms and Esc cancels. An allow note is delivered to the running turn before the approval is answered.",
 			placeholder: "e.g. Only change files under docs/; run --dry-run first.",
 			allowPlain: "Allow once",
 			allowWithNote: "Allow with note",
@@ -1102,6 +1102,7 @@ window.__ModuleLoader__.load({
 			color: "var(--dsw-alias-label-primary-foreground, #141414)",
 			fontWeight: 600,
 		};
+		const shortcutHintStyle = { marginLeft: 6, opacity: 0.65, fontSize: 11, fontWeight: 400 };
 		const ghostButton = {
 			...buttonBase,
 			background: "transparent",
@@ -1529,24 +1530,55 @@ window.__ModuleLoader__.load({
 				[approval, busy, draft, logIdOf, pushDelivered, remote, t],
 			);
 
-			// Confirmation view keyboard rules: Esc cancels (never allows), Enter
-			// is swallowed so it cannot trigger the allow button.
+			/** The allow button and Ctrl+Y share one path. */
+			const requestAllow = React.useCallback(() => {
+				if (busy) return;
+				if (confirmAllow !== true) {
+					void submit("allowed-once", allowNote && draft !== "");
+					return;
+				}
+				setView("confirm-allow");
+			}, [allowNote, busy, confirmAllow, draft, submit]);
+
+			/** The reject button and Ctrl+Enter share one path. */
+			const requestReject = React.useCallback(() => {
+				if (busy) return;
+				void submit("rejected", draft !== "");
+			}, [busy, draft, submit]);
+
+			/** The confirm button and Enter share one path. */
+			const requestConfirmAllow = React.useCallback(() => {
+				if (busy) return;
+				void submit("allowed-once", allowNote && draft !== "");
+			}, [allowNote, busy, draft, submit]);
+
+			// Confirmation view keyboard rules: Enter allows (matching the focused
+			// confirm button), Esc cancels, and held keys never answer twice.
 			React.useEffect(() => {
 				if (view !== "confirm-allow") return undefined;
 				if (typeof globalThis.addEventListener !== "function") return undefined;
 				const onKeyDown = (event) => {
+					if (event.repeat === true) return;
+					const native = event.nativeEvent;
+					const composing =
+						event.isComposing === true ||
+						(native !== undefined && native !== null && native.isComposing === true) ||
+						event.keyCode === 229 ||
+						(native !== undefined && native !== null && native.keyCode === 229);
+					if (composing) return;
 					if (event.key === "Escape") {
 						event.preventDefault();
 						cancelConfirm();
 					} else if (event.key === "Enter") {
 						event.preventDefault();
+						requestConfirmAllow();
 					}
 				};
 				globalThis.addEventListener("keydown", onKeyDown);
 				return () => {
 					if (typeof globalThis.removeEventListener === "function") globalThis.removeEventListener("keydown", onKeyDown);
 				};
-			}, [view, cancelConfirm]);
+			}, [view, cancelConfirm, requestConfirmAllow]);
 
 			// 0.3.0 render model: one fixed column stacks the approval card, the
 			// panel-local result notice and the delivered-notice queue. Nothing here
@@ -1627,11 +1659,17 @@ window.__ModuleLoader__.load({
 											type: "button",
 											style: confirmButton,
 											disabled: busy,
-											onClick: () => void submit("allowed-once", allowNote && draft !== ""),
+											onClick: requestConfirmAllow,
 										},
 										t("confirmAllow"),
+										h("span", { style: shortcutHintStyle }, "Enter"),
 									),
-									h("button", { type: "button", style: ghostButton, disabled: busy, onClick: cancelConfirm }, t("cancel")),
+									h(
+										"button",
+										{ type: "button", style: ghostButton, disabled: busy, onClick: cancelConfirm },
+										t("cancel"),
+										h("span", { style: shortcutHintStyle }, "Esc"),
+									),
 								),
 							),
 						);
@@ -1658,9 +1696,8 @@ window.__ModuleLoader__.load({
 										rememberDraft(approval.key, next);
 									},
 									onKeyDown: (event) => {
-										if (event.key !== "Enter" || event.shiftKey === true) return;
-										// A Chinese IME confirms its candidate list with Enter: that
-										// keystroke is composition input and must never submit.
+										// IME candidate confirmation is composition input, never a
+										// shortcut: ignore it in every form.
 										const native = event.nativeEvent;
 										const composing =
 											event.isComposing === true ||
@@ -1668,8 +1705,20 @@ window.__ModuleLoader__.load({
 											event.keyCode === 229 ||
 											(native !== undefined && native !== null && native.keyCode === 229);
 										if (composing) return;
-										event.preventDefault();
-										void submit("rejected", true);
+						// Holding a key must not answer twice.
+						if (event.repeat === true) return;
+										// Enter inserts a newline; Ctrl+Enter rejects and Ctrl+Y
+										// allows, so a plain Enter can never answer.
+										if (event.ctrlKey !== true) return;
+										if (event.key === "Enter") {
+											event.preventDefault();
+											requestReject();
+											return;
+										}
+										if (event.key === "y" || event.key === "Y") {
+											event.preventDefault();
+											requestAllow();
+										}
 									},
 								}),
 								h(
@@ -1681,18 +1730,10 @@ window.__ModuleLoader__.load({
 											type: "button",
 											style: primaryButton,
 											disabled: busy,
-											onClick: () => {
-												if (busy) return;
-												if (confirmAllow !== true) {
-													// Confirmation switched off: allow immediately (still
-													// carrying the note only when allow-with-note is on).
-													void submit("allowed-once", allowNote && draft !== "");
-													return;
-												}
-												setView("confirm-allow");
-											},
+											onClick: requestAllow,
 										},
 										allowNote && draft !== "" ? t("allowWithNote") : t("allowPlain"),
+										h("span", { style: shortcutHintStyle }, "Ctrl+Y"),
 									),
 									h(
 										"button",
@@ -1700,9 +1741,10 @@ window.__ModuleLoader__.load({
 											type: "button",
 											style: ghostButton,
 											disabled: busy,
-											onClick: () => void submit("rejected", draft !== ""),
+											onClick: requestReject,
 										},
 										draft !== "" ? t("rejectWithNote") : t("rejectPlain"),
+										h("span", { style: shortcutHintStyle }, "Ctrl+Enter"),
 									),
 								),
 							),

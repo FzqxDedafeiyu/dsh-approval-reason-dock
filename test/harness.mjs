@@ -892,24 +892,42 @@ function typeNote(renderer, value) {
     check("keydown subscription receives a handler", typeof keydownAdds[0]?.handler === "function");
 
     let prevented = 0;
-    const event = (key) => ({ key, preventDefault: () => (prevented += 1) });
+    const event = (key, extra) => ({ key, preventDefault: () => (prevented += 1), ...extra });
 
+    // A held Enter must not answer: the repeat flag is ignored.
     act(() => {
+      keydownAdds[0].handler(event("Enter", { repeat: true }));
+    });
+    equal("repeated Enter answers nothing", answerOutcomes(events), []);
+    check("repeated Enter keeps the confirm view open", textOf(renderer).includes("确认允许这次执行？"));
+
+    await act(async () => {
       keydownAdds[0].handler(event("Enter"));
     });
+    equal("Enter answers the allow", answerOutcomes(events), ["allowed-once"]);
+    check("Enter closes the confirm view", !textOf(renderer).includes("确认允许这次执行？"));
     equal("Enter is preventDefaulted", prevented, 1);
-    check("Enter keeps the confirm view open", textOf(renderer).includes("确认允许这次执行？"));
-    equal("Enter answers nothing", answerOutcomes(events), []);
+    check(
+      "keydown listener is removed after the answer",
+      removed.some((entry) => entry.type === "keydown" && entry.handler === keydownAdds[0].handler),
+    );
 
+    // Esc still cancels from a fresh confirm view and never answers.
+    const escapes = [];
+    const escapeTarget = makeTarget("approval:ui-keys-esc", "pwsh", escapes);
+    const escapeRemote = eventRemote({ ok: true }, escapes);
+    const escapeRenderer = mountDock({ target: escapeTarget, remote: escapeRemote });
+    typeNote(escapeRenderer, "键盘测试");
+    clickSync(findButton(escapeRenderer, "允许并说明"));
+    const escapeAdds = added.filter((entry) => entry.type === "keydown");
+    const escapeHandler = escapeAdds[escapeAdds.length - 1].handler;
     act(() => {
-      keydownAdds[0].handler(event("Escape"));
+      escapeHandler(event("Escape"));
     });
-    equal("Escape is preventDefaulted", prevented, 2);
-    check("Escape returns to the input view", findTextarea(renderer) !== undefined);
-    check("Escape closes the confirm view", !textOf(renderer).includes("确认允许这次执行？"));
-    equal("Escape keeps the draft", findTextarea(renderer).props.value, "键盘测试");
-    equal("Escape answers nothing", answerOutcomes(events), []);
-    equal("Escape sends no prompt", remote.calls.length, 0);
+    equal("Escape throws the confirmation away", answerOutcomes(escapes), []);
+    check("Escape returns to the input view", findTextarea(escapeRenderer) !== undefined);
+    equal("Escape keeps the draft", findTextarea(escapeRenderer).props.value, "键盘测试");
+    equal("Escape sends no prompt", escapeRemote.calls.length, 0);
     check(
       "keydown listener is removed when the view changes",
       removed.some((entry) => entry.type === "keydown" && entry.handler === keydownAdds[0].handler),
@@ -943,10 +961,10 @@ function typeNote(renderer, value) {
   check("switching back restores the input view", !textOf(renderer).includes("确认允许这次执行？"));
 }
 
-// --- Enter during IME composition never submits --------------------------
+// --- the note box: Enter newline, Ctrl+Enter reject, Ctrl+Y allow -------
 {
   const events = [];
-  const target = makeTarget("approval:ime", "pwsh", events);
+  const target = makeTarget("approval:keys", "pwsh", events);
   const renderer = mountDock({ target, remote: eventRemote({ ok: true }, events) });
   typeNote(renderer, "组词中的说明");
   const area = findTextarea(renderer);
@@ -954,20 +972,50 @@ function typeNote(renderer, value) {
   const press = (extra) => ({ key: "Enter", shiftKey: false, preventDefault: () => { prevented += 1; }, ...extra });
 
   act(() => {
-    area.props.onKeyDown(press({ isComposing: true }));
-  });
-  equal("composing Enter answers nothing", answerOutcomes(events), []);
-  act(() => {
-    area.props.onKeyDown(press({ keyCode: 229, nativeEvent: { keyCode: 229 } }));
-  });
-  equal("IME keyCode 229 answers nothing", answerOutcomes(events), []);
-  equal("composing Enter is not preventDefaulted", prevented, 0);
-  check("composing Enter keeps the draft", findTextarea(renderer).props.value === "组词中的说明");
-
-  await act(async () => {
     area.props.onKeyDown(press({}));
   });
-  equal("plain Enter still rejects with the note", answerOutcomes(events), ["rejected"]);
+  equal("plain Enter answers nothing", answerOutcomes(events), []);
+  equal("plain Enter is not preventDefaulted", prevented, 0);
+  check("plain Enter keeps the draft", findTextarea(renderer).props.value === "组词中的说明");
+
+  act(() => {
+    area.props.onKeyDown(press({ ctrlKey: true, isComposing: true }));
+  });
+  equal("composing Ctrl+Enter answers nothing", answerOutcomes(events), []);
+  act(() => {
+    area.props.onKeyDown(press({ ctrlKey: true, keyCode: 229, nativeEvent: { keyCode: 229 } }));
+  });
+  equal("IME keyCode 229 Ctrl+Enter answers nothing", answerOutcomes(events), []);
+
+  check("the allow button shows its shortcut", textOf(renderer).includes("Ctrl+Y"));
+  check("the reject button shows its shortcut", textOf(renderer).includes("Ctrl+Enter"));
+}
+{
+  const events = [];
+  const target = makeTarget("approval:ctrl-enter", "pwsh", events);
+  const renderer = mountDock({ target, remote: eventRemote({ ok: true }, events) });
+  typeNote(renderer, "拒绝理由");
+  const area = findTextarea(renderer);
+  let prevented = 0;
+  await act(async () => {
+    area.props.onKeyDown({ key: "Enter", ctrlKey: true, preventDefault: () => { prevented += 1; } });
+  });
+  equal("Ctrl+Enter rejects", answerOutcomes(events), ["rejected"]);
+  equal("Ctrl+Enter is preventDefaulted", prevented, 1);
+}
+{
+  const events = [];
+  const target = makeTarget("approval:ctrl-y", "pwsh", events);
+  const renderer = mountDock({ target, remote: eventRemote({ ok: true }, events) });
+  typeNote(renderer, "允许理由");
+  const area = findTextarea(renderer);
+  act(() => {
+    area.props.onKeyDown({ key: "y", ctrlKey: true, preventDefault: () => {} });
+  });
+  check("Ctrl+Y opens the allow confirmation", textOf(renderer).includes("确认允许这次执行？"));
+  equal("Ctrl+Y alone answers nothing", answerOutcomes(events), []);
+  await clickAsync(findButton(renderer, "确认允许"));
+  equal("Ctrl+Y confirms an allow", answerOutcomes(events), ["allowed-once"]);
 }
 
 // --- an answer landing after a session switch keeps the other draft ------
