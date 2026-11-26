@@ -2759,8 +2759,62 @@ window.__ModuleLoader__.load({
 		 * Locate the tool call that asked for this approval, open its disclosure,
 		 * and hold it in view while the paged transcript settles.
 		 */
+
+		/**
+		 * Temporary probe for the jump: records the element chain above the target
+		 * with computed overflow and scroll metrics, so the real scroller can be
+		 * identified instead of guessed.
+		 */
+		function recordScrollChain(label, node) {
+			try {
+				if (typeof document === 'undefined' || typeof globalThis.getComputedStyle !== 'function') return;
+				const chain = [];
+				let element = node;
+				for (let depth = 0; depth < 14 && element !== null && element !== undefined; depth += 1) {
+					try {
+						const style = globalThis.getComputedStyle(element);
+						chain.push({
+							depth,
+							tag: element.tagName === undefined ? undefined : element.tagName.toLowerCase(),
+							cls: String(element.className ?? '').slice(0, 50),
+							attrs: Array.from(element.attributes ?? []).map((attribute) => attribute.name).filter((name) => name.startsWith('data-')).slice(0, 4),
+							overflowY: style === null || style === undefined ? undefined : style.overflowY,
+							scrollHeight: element.scrollHeight,
+							clientHeight: element.clientHeight,
+							scrollTop: Math.round(element.scrollTop),
+						});
+					} catch {
+						/* probe only */
+					}
+					element = element.parentElement;
+				}
+				const scrolling = document.scrollingElement;
+				const existing = (() => {
+					try {
+						const raw = globalThis.localStorage.getItem('dsh-approval-reason-dock:scroll:v1');
+						return raw === null ? [] : JSON.parse(raw);
+					} catch {
+						return [];
+					}
+							})();
+				existing.push({
+					label,
+					at: Date.now(),
+					scrollingElement: scrolling === null ? null : { tag: scrolling.tagName.toLowerCase(), scrollTop: Math.round(scrolling.scrollTop), scrollHeight: scrolling.scrollHeight, clientHeight: scrolling.clientHeight },
+					chain,
+				});
+				while (existing.length > 12) existing.shift();
+				globalThis.localStorage.setItem('dsh-approval-reason-dock:scroll:v1', JSON.stringify(existing));
+			} catch {
+				/* probe only */
+			}
+		}
+		/** sessionId -> the last explicit jump, so returning to a session restores it. */
+		const recentJumps = new Map();
+
 		async function revealApproval(turn, callId) {
 			if (typeof document === "undefined") return false;
+			recordScrollChain('jump-start', null);
 			const callSelector = callId === undefined || callId === null ? undefined : '[data-chat-call-id="' + attributeValue(callId) + '"]';
 			const turnSelector = turn === undefined || turn === null ? undefined : '[data-chat-turn="' + attributeValue(turn) + '"]';
 			const deadline = Date.now() + 12000;
@@ -2769,6 +2823,7 @@ window.__ModuleLoader__.load({
 				if (callSelector !== undefined) {
 					const node = findVisibleNode(callSelector);
 					if (node !== null) {
+						recordScrollChain('call-before', node);
 						await ensureNodeVisible(node);
 						openDisclosures(node, 2);
 						try {
@@ -2787,11 +2842,13 @@ window.__ModuleLoader__.load({
 						await centerNode(callSelector, 2200);
 						await delay(500);
 						const settled = await centerNode(callSelector, 1400);
+						recordScrollChain('call-after', node);
 						if (settled.last.inView === true) return true;
 					}
 				}
 				const turnNode = turnSelector === undefined ? null : findVisibleNode(turnSelector);
 				if (turnNode !== null) {
+					recordScrollChain('turn-found', turnNode);
 					await ensureNodeVisible(turnNode);
 					if (turnAttempts < 3) {
 						expandTurnGroups(turnNode, 6);
@@ -2810,6 +2867,7 @@ window.__ModuleLoader__.load({
 				}
 				await delay(300);
 			}
+			recordScrollChain('not-found', null);
 			return false;
 		}
 				/* ---------------------------------------------- log window (theme-aware) */
@@ -3081,6 +3139,30 @@ window.__ModuleLoader__.load({
 				return () => globalThis.clearInterval(timer);
 			}, [initial, sessionId, refresh]);
 
+
+			/* A jump is a reading position the shell does not persist: restore it on return. */
+			React.useEffect(() => {
+				if (currentSessionId === undefined || currentSessionId === null) return undefined;
+				const pending = recentJumps.get(currentSessionId);
+				if (pending === undefined) return undefined;
+				if (Date.now() - pending.at > 30 * 60 * 1000) {
+					recentJumps.delete(currentSessionId);
+					return undefined;
+				}
+				const timer = globalThis.setTimeout(() => {
+					if (!aliveRef.current) return;
+					void (async () => {
+						let found = false;
+						try {
+							found = await revealApproval(pending.turn, pending.callId);
+						} catch {
+							found = false;
+						}
+						if (aliveRef.current && found === true) setToast(t("hostLogLocated", { turn: pending.turn ?? "?" }));
+					})();
+				}, 900);
+				return () => globalThis.clearTimeout(timer);
+			}, [currentSessionId, t]);
 			React.useEffect(() => {
 				if (highlightId === undefined) return;
 				try {
@@ -3124,8 +3206,11 @@ window.__ModuleLoader__.load({
 					try {
 						if (uiWorkspace !== undefined && uiWorkspace !== null && typeof uiWorkspace.openSession === "function") {
 							uiWorkspace.openSession(target);
+							recentJumps.set(target, { turn, callId, at: Date.now() });
 							if (typeof closeWindow === "function" && getLogWindowState().open === true) closeWindow();
 							setToast(t("hostLogSwitching"));
+							const revealNow = target === currentSessionId;
+							if (revealNow) {
 							void (async () => {
 								let found = false;
 								try {
@@ -3136,6 +3221,7 @@ window.__ModuleLoader__.load({
 								if (!aliveRef.current) return;
 								setToast(found ? t("hostLogLocated", { turn: turn === undefined ? "?" : turn }) : t("hostLogFallback", { turn: turn === undefined ? "?" : turn }));
 							})();
+								}
 							return true;
 						}
 					} catch {
@@ -3144,7 +3230,7 @@ window.__ModuleLoader__.load({
 					setToast(t("hostLogCopyFailed"));
 					return false;
 				},
-				[closeWindow, t, uiWorkspace],
+				[closeWindow, currentSessionId, t, uiWorkspace],
 			);
 
 			const loadDetail = React.useCallback(
@@ -3269,7 +3355,7 @@ window.__ModuleLoader__.load({
 					entry.cause !== undefined && typeof entry.cause.detail === "string" && entry.cause.detail !== ""
 						? h("div", { style: hostStyles.meta }, t("hostLogReason") + "：" + entry.cause.detail)
 						: null,
-					typeof entry.note === "string" && entry.note !== "" ? h("div", { style: hostStyles.meta }, t("hostLogNote") + "：" + entry.note) : null,
+					options?.showNote === false ? null : typeof entry.note === "string" && entry.note !== "" ? h("div", { style: hostStyles.meta }, t("hostLogNote") + "：" + entry.note) : null,
 					entry.result !== undefined && typeof entry.result.status === "string"
 						? h("div", { style: hostStyles.meta }, t("hostLogResult") + "：" + entry.result.status + (typeof entry.result.preview === "string" && entry.result.preview !== "" ? " · " + entry.result.preview : ""))
 						: null,
@@ -3329,8 +3415,24 @@ window.__ModuleLoader__.load({
 											{ style: hostStyles.turnHead },
 											t("hostLogTurn", { turn: turn.turn }) + (turn.durationMs === undefined ? "" : " · " + formatLatency(turn.durationMs)) + (typeof turn.endReason === "string" ? " · " + turn.endReason : ""),
 										),
-										(turn.userMessages ?? []).map((message, index) => h("div", { key: "u" + index, style: hostStyles.userRow }, h("div", { style: hostStyles.userBubble }, message.text))),
-										(turn.approvals ?? []).map((entry) => renderCard(entry, { turn: turn.turn })),
+									(() => {
+										const items = [];
+										for (const message of turn.userMessages ?? []) {
+											items.push({ key: "u" + items.length, time: message.time, kind: "user", text: message.text });
+										}
+										for (const entry of turn.approvals ?? []) {
+											items.push({ key: "a" + entry.approvalId, time: entry.askedAt, kind: "approval", entry });
+											if (typeof entry.noteRaw === "string" && entry.noteRaw !== "") {
+												items.push({ key: "n" + entry.approvalId, time: entry.noteAt ?? entry.decidedAt ?? entry.askedAt, kind: "note", text: entry.noteRaw });
+											}
+										}
+										items.sort((left, right) => (left.time ?? 0) - (right.time ?? 0));
+										return items.map((item) => {
+											if (item.kind === "approval") return renderCard(item.entry, { turn: turn.turn, showNote: false });
+											/* user messages and approval notes read exactly like the transcript */
+											return h("div", { key: item.key, style: hostStyles.userRow }, h("div", { style: hostStyles.userBubble }, item.text));
+										});
+									})(),
 										turn.finalReply === undefined ? null : h("div", { style: hostStyles.reply }, turn.finalReply.text),
 									),
 								),
@@ -3445,6 +3547,7 @@ window.__ModuleLoader__.load({
 
 		function apply(ctx) {
 			ctx.effect(() => ctx.locale.register(NS, { zh, en }), "approval-reason-dock: dictionaries");
+			if (typeof document !== "undefined") recordScrollChain("loaded", null);
 			/*
 			 * The right sidebar is the preferred home: one docked tab per session.
 			 * A shell without the sidebar services keeps using the built-in window (no

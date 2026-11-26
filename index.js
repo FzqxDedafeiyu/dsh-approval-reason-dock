@@ -545,6 +545,8 @@ function buildSession(events, fileInfo) {
     if (best === undefined) for (const entry of approvals) if (entry.askedAt <= note.time) best = entry;
     if (best === undefined || best.note !== undefined) continue;
     best.note = clip(stripNotePrefix(note.text), MAX_FIELD);
+    best.noteRaw = clip(note.text, MAX_FIELD);
+    best.noteAt = note.time;
     best.noteDelivery = best.decidedAt === undefined || note.time < best.decidedAt ? "pre-decision" : "post-decision";
   }
 
@@ -656,6 +658,8 @@ function projectEntry(entry) {
     result: entry.result,
     note: entry.note,
     noteDelivery: entry.noteDelivery,
+    noteRaw: entry.noteRaw,
+    noteAt: entry.noteAt,
   };
 }
 
@@ -671,6 +675,8 @@ function projectTreeNode(entry) {
     result: entry.result === undefined ? undefined : { status: entry.result.status },
     note: entry.note,
     noteDelivery: entry.noteDelivery,
+    noteRaw: entry.noteRaw,
+    noteAt: entry.noteAt,
     askedAt: entry.askedAt,
     decidedAt: entry.decidedAt,
     latencyMs: entry.latencyMs,
