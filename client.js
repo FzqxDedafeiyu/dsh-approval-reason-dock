@@ -121,6 +121,19 @@ window.__ModuleLoader__.load({
 			logReasonPrefix: "原因：{text}",
 			logSession: "会话：{title}",
 			logExportFailed: "导出失败：当前环境不支持文件下载。",
+			logDetailOpen: "查看详情",
+			logDetailTitle: "记录详情",
+			logDetailClose: "关闭",
+			logDetailCopy: "复制",
+			logDetailCopied: "已复制",
+			logDetailTime: "时间",
+			logDetailLatency: "耗时",
+			logDetailTool: "工具",
+			logDetailOutcome: "结果",
+			logDetailVia: "来源",
+			logDetailSession: "会话",
+			logDetailReason: "拒绝原因",
+			logDetailNote: "我的说明",
 			// 0.4.0 complete approval log (host half, read-only)
 			hostLogLabel: "完整审批日志（只读宿主会话）",
 			hostLogDesc: "按需读取本机会话日志，补全内置卡的决定、工具调用与执行结果；带会话树、搜索和 HTML 导出。",
@@ -144,7 +157,7 @@ window.__ModuleLoader__.load({
 			hostLogCopySession: "复制会话 id",
 			hostLogCopied: "已复制",
 			hostLogCopyFailed: "复制失败，请手动选择文本。",
-			hostLogOpenSession: "在会话中打开",
+			hostLogOpenSession: "切到会话",
 			hostLogCopySnippet: "复制搜索片段",
 			hostLogSnippetHint: "已复制搜索片段；在会话里按 Ctrl+F 粘贴可定位（仅已加载的历史）。",
 			hostLogDetail: "详情",
@@ -160,7 +173,7 @@ window.__ModuleLoader__.load({
 			hostLogTotal: "共 {approvals} 条审批 · {turns} 轮 · 工具 {tools} 次",
 			hostLogTruncated: "仅显示最近 {count} 条",
 			hostLogLocate: "在面板中定位",
-			hostLogLocated: "已在会话树中定位（第 {turn} 轮）",
+			hostLogLocated: "已定位到第 {turn} 轮。",
 			hostLogPollHint: "面板打开时每 5 秒自动刷新。",
 			hostLogNoSession: "还没有可用的会话",
 			hostLogPartialNote: "本机记录没有轮次与上下文，切换到「完整」后可按会话树定位。",
@@ -172,8 +185,9 @@ window.__ModuleLoader__.load({
 			hostLogFilterNote: "带说明",
 			hostLogApprovalsCount: "{count} 条审批",
 			hostLogSwitching: "正在切到该会话…",
-			hostLogLocateFailed: "已切到该会话，但没能自动滚动到第 {turn} 轮（可能还没加载）。",
-			hostLogFallback: "已切到该会话；会话内定位为尽力而为，命令与结果已在侧栏展开。",
+			hostLogLocateFailed: "没能定位到第 {turn} 轮：这一轮不在已加载的历史里（侧栏「本轮上下文」可直接看）。",
+			hostLogLocatePanel: "已在面板中定位到第 {turn} 轮。",
+			hostLogSwitchFailed: "无法切换会话；请先手动选中该会话再打开。",
 			hostLogExportHint: "单文件 HTML，可离线打开；含会话内容，导出即离开本机。",
 			logExportHtmlFailed: "导出失败：当前环境不支持文件下载。",
 			// 0.3.0 update check (registry metadata only)
@@ -268,6 +282,19 @@ window.__ModuleLoader__.load({
 			logReasonPrefix: "Reason: {text}",
 			logSession: "Session: {title}",
 			logExportFailed: "Export failed: file download is unavailable in this environment.",
+			logDetailOpen: "View details",
+			logDetailTitle: "Record details",
+			logDetailClose: "Close",
+			logDetailCopy: "Copy",
+			logDetailCopied: "Copied",
+			logDetailTime: "Time",
+			logDetailLatency: "Latency",
+			logDetailTool: "Tool",
+			logDetailOutcome: "Outcome",
+			logDetailVia: "Source",
+			logDetailSession: "Session",
+			logDetailReason: "Reason",
+			logDetailNote: "My note",
 			// 0.4.0 complete approval log (host half, read-only)
 			hostLogLabel: "Complete approval log (read-only session records)",
 			hostLogDesc: "Reads this machine's session logs on demand to recover built-in decisions, tool calls and results, with a session tree, search and HTML export.",
@@ -291,7 +318,7 @@ window.__ModuleLoader__.load({
 			hostLogCopySession: "Copy session id",
 			hostLogCopied: "Copied",
 			hostLogCopyFailed: "Copy failed; please select the text manually.",
-			hostLogOpenSession: "Open in session",
+			hostLogOpenSession: "Switch to session",
 			hostLogCopySnippet: "Copy search snippet",
 			hostLogSnippetHint: "Snippet copied; press Ctrl+F in the session and paste to locate it (loaded history only).",
 			hostLogDetail: "Details",
@@ -307,7 +334,7 @@ window.__ModuleLoader__.load({
 			hostLogTotal: "{approvals} approvals · {turns} turns · {tools} tool calls",
 			hostLogTruncated: "Showing the most recent {count} records",
 			hostLogLocate: "Locate in panel",
-			hostLogLocated: "Located in the session tree (turn {turn})",
+			hostLogLocated: "Located turn {turn}.",
 			hostLogPollHint: "Refreshes every 5 seconds while the panel is open.",
 			hostLogNoSession: "No session available yet",
 			hostLogPartialNote: "Local records carry no turn or context; switch to “Complete” to locate approvals in the tree.",
@@ -319,8 +346,9 @@ window.__ModuleLoader__.load({
 			hostLogFilterNote: "With note",
 			hostLogApprovalsCount: "{count} approvals",
 			hostLogSwitching: "Switching to the session…",
-			hostLogLocateFailed: "Switched to the session, but turn {turn} could not be scrolled into view (it may not be loaded).",
-			hostLogFallback: "Switched to the session; in-conversation positioning is best effort and the command/result are expanded in the sidebar.",
+			hostLogLocateFailed: "Could not locate turn {turn}: it is outside the loaded history (use Turn context in the panel).",
+			hostLogLocatePanel: "Scrolled to turn {turn} in the panel.",
+			hostLogSwitchFailed: "Could not switch sessions; select that session first.",
 			hostLogExportHint: "Single-file HTML, opens offline; it contains session content, so exporting moves it off this machine.",
 			logExportHtmlFailed: "Export failed: file download is unavailable in this environment.",
 			// 0.3.0 update check (registry metadata only)
@@ -1047,6 +1075,54 @@ window.__ModuleLoader__.load({
 			zIndex: 30,
 		};
 
+		// 0.4.0: a jump from the approval log switches sessions, and the log tab
+		// belongs to the session it was opened in — so the jump result cannot be
+		// shown inside that panel. It lands in this frame-wide layer instead,
+		// which the switch does not unmount.
+		const jumpStatusStyle = {
+			pointerEvents: "auto",
+			alignSelf: "flex-end",
+			maxWidth: 344,
+			padding: "7px 11px",
+			borderRadius: "var(--dsw-radius-md, 9px)",
+			border: "1px solid var(--dsw-alias-border-l2, #3a3a3a)",
+			background: "var(--dsw-alias-bg-layer-2, #1e1e1e)",
+			color: "var(--dsw-alias-label-primary, #e8e8e8)",
+			boxShadow: "var(--dsw-shadow-lv2, 0 8px 28px rgba(0, 0, 0, 0.35))",
+			fontSize: "var(--dsw-font-base-16-font-size, 13px)",
+			lineHeight: "var(--dsw-font-base-16-line-height, 1.5)",
+		};
+		const JUMP_STATUS_MS = 4000;
+		let jumpStatus = null;
+		const jumpStatusListeners = new Set();
+
+		function setJumpStatus(text) {
+			jumpStatus = text === null || text === undefined || text === "" ? null : { text: String(text), at: Date.now() };
+			for (const listener of Array.from(jumpStatusListeners)) {
+				try {
+					listener(jumpStatus);
+				} catch {
+					/* one listener must not break the others */
+				}
+			}
+			if (jumpStatus === null) return;
+			const at = jumpStatus.at;
+			globalThis.setTimeout(() => {
+				if (jumpStatus !== null && jumpStatus.at === at) setJumpStatus(null);
+			}, JUMP_STATUS_MS);
+		}
+
+		function useJumpStatus() {
+			const [value, setValue] = React.useState(jumpStatus);
+			React.useEffect(() => {
+				const listener = (next) => setValue(next);
+				jumpStatusListeners.add(listener);
+				setValue(jumpStatus);
+				return () => jumpStatusListeners.delete(listener);
+			}, []);
+			return value;
+		}
+
 		const surface = {
 			width: "100%",
 			boxSizing: "border-box",
@@ -1267,6 +1343,35 @@ window.__ModuleLoader__.load({
 		const logActionsStyle = { display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 6 };
 		const logFilterRowStyle = { display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 };
 		const settingsStatusStyle = { color: "var(--dsw-alias-label-secondary, #b9b9b9)", fontSize: 12, overflowWrap: "anywhere", paddingTop: 2 };
+		// The local log only keeps metadata per row; a small dialog shows the rest
+		// without embedding it in the settings column.
+		const logDialogBackdropStyle = {
+			position: "fixed",
+			inset: 0,
+			zIndex: 70,
+			background: "rgba(0, 0, 0, 0.45)",
+			display: "flex",
+			alignItems: "center",
+			justifyContent: "center",
+			padding: 24,
+		};
+		const logDialogStyle = {
+			width: "min(460px, 92vw)",
+			maxHeight: "80vh",
+			overflowY: "auto",
+			boxSizing: "border-box",
+			padding: "12px 14px",
+			borderRadius: "var(--dsw-radius-xl, 14px)",
+			border: "1px solid var(--dsw-alias-border-l2, #3a3a3a)",
+			background: "var(--dsw-alias-bg-layer-2, #1e1e1e)",
+			color: "var(--dsw-alias-label-primary, #e8e8e8)",
+			boxShadow: "var(--dsw-shadow-lv2, 0 8px 28px rgba(0, 0, 0, 0.35))",
+			fontSize: 12.5,
+			lineHeight: 1.5,
+		};
+		const logDialogRowStyle = { display: "flex", gap: 8, marginTop: 6 };
+		const logDialogLabelStyle = { flex: "none", width: 64, color: "var(--dsw-alias-label-tertiary, #9a9a9a)" };
+		const logDialogValueStyle = { minWidth: 0, whiteSpace: "pre-wrap", overflowWrap: "anywhere" };
 
 		/* -------------------------------------------------------- component */
 
@@ -1291,6 +1396,7 @@ window.__ModuleLoader__.load({
 			const uiSession = props.uiSession;
 			// Settings live in a module store shared with the settings section.
 			const settings = useSettings();
+			const jumpStatus = useJumpStatus();
 			const allowNote = settings.allowNote === true;
 			const confirmAllow = settings.confirmAllow === true;
 			// uiSession is the service; `.current` is the binding source for the
@@ -1306,6 +1412,33 @@ window.__ModuleLoader__.load({
 			const approval = React.useMemo(() => approvalFromStatus(status, currentSessionId), [status, currentSessionId]);
 			const useSessionsMaybe = typeof useSessions === "function" ? useSessions : () => undefined;
 			const sessionTitle = useSessionsMaybe((value) => (approval === undefined ? undefined : sessionTitleOf(value, approval.sessionId)));
+			// A jump is a reading position the shell does not persist: restore it when
+			// its session becomes visible again. This lives in the frame overlay, not
+			// in the log panel, because the panel belongs to the session we left.
+			React.useEffect(() => {
+				if (currentSessionId === undefined || currentSessionId === null) return undefined;
+				const pending = recentJumps.get(currentSessionId);
+				if (pending === undefined) return undefined;
+				if (Date.now() - pending.at > 30 * 60 * 1000) {
+					recentJumps.delete(currentSessionId);
+					return undefined;
+				}
+				const timer = globalThis.setTimeout(() => {
+					void (async () => {
+						let found = false;
+						try {
+							found = await revealApproval(pending.turn, pending.callId);
+						} catch {
+							found = false;
+						}
+						setJumpStatus(found ? t("hostLogLocated", { turn: pending.turn ?? "?" }) : t("hostLogLocateFailed", { turn: pending.turn ?? "?" }));
+						// The shell records the landing itself, so one replay is enough;
+						// otherwise every return within 30 minutes would scroll again.
+						if (found === true) recentJumps.delete(currentSessionId);
+					})();
+				}, 900);
+				return () => globalThis.clearTimeout(timer);
+			}, [currentSessionId, t]);
 			const textareaRef = React.useRef(null);
 			/** Set when a user action returns to the input view and focus should follow. */
 			const focusInputPending = React.useRef(false);
@@ -1318,6 +1451,9 @@ window.__ModuleLoader__.load({
 			// re-render, so two clicks in the same tick could both pass a state check.
 			const submittingRef = React.useRef(false);
 			const [draft, setDraft] = React.useState("");
+			// Only text that survives trimming counts as a note: the button labels,
+			// the confirmation preview and the submitted note must agree on that.
+			const hasDraft = normalizeReason(draft) !== "";
 			const [busy, setBusy] = React.useState(false);
 			const [notice, setNotice] = React.useState(null);
 			const [collapsed, setCollapsed] = React.useState(false);
@@ -1443,6 +1579,8 @@ window.__ModuleLoader__.load({
 				if (lost.sessionId !== currentSessionId) return;
 				if (shouldRecordLostApproval(lost.key, answeringKey.current) !== true) return;
 				recordLogDecided(lost.logId, { outcome: "unknown", via: "unknown", decidedAt: Date.now() });
+				// Its draft can never be sent now; drop it instead of leaking the map entry.
+				rememberDraft(lost.key, "");
 			}, [approval, currentSessionId]);
 
 			React.useEffect(() => {
@@ -1540,7 +1678,7 @@ window.__ModuleLoader__.load({
 			const requestAllow = React.useCallback(() => {
 				if (busy) return;
 				if (confirmAllow !== true) {
-					void submit("allowed-once", allowNote && draft !== "");
+					void submit("allowed-once", allowNote && hasDraft);
 					return;
 				}
 				setView("confirm-allow");
@@ -1549,13 +1687,13 @@ window.__ModuleLoader__.load({
 			/** The reject button and Ctrl+Enter share one path. */
 			const requestReject = React.useCallback(() => {
 				if (busy) return;
-				void submit("rejected", draft !== "");
+				void submit("rejected", hasDraft);
 			}, [busy, draft, submit]);
 
 			/** The confirm button and Enter share one path. */
 			const requestConfirmAllow = React.useCallback(() => {
 				if (busy) return;
-				void submit("allowed-once", allowNote && draft !== "");
+				void submit("allowed-once", allowNote && hasDraft);
 			}, [allowNote, busy, draft, submit]);
 
 			React.useEffect(() => {
@@ -1667,7 +1805,7 @@ window.__ModuleLoader__.load({
 								h("div", { style: confirmBodyStyle }, t("confirmBody")),
 								busy ? h("div", { style: hintStyle }, t("sending")) : null,
 								h("div", { style: warnHintStyle }, t("partialAgreementHint")),
-								draft !== "" && allowNote
+								hasDraft && allowNote
 									? h("div", { style: confirmNoteStyle }, t("confirmNote", { text: normalizeReason(draft) }))
 									: null,
 								allowNote === false ? h("div", { style: warnHintStyle }, t("allowNoteDisabledHint")) : null,
@@ -1754,7 +1892,7 @@ window.__ModuleLoader__.load({
 											disabled: busy,
 											onClick: requestAllow,
 										},
-										allowNote && draft !== "" ? t("allowWithNote") : t("allowPlain"),
+										hasDraft && allowNote ? t("allowWithNote") : t("allowPlain"),
 										h("span", { style: shortcutHintStyle }, "Ctrl+Y"),
 									),
 									h(
@@ -1765,7 +1903,7 @@ window.__ModuleLoader__.load({
 											disabled: busy,
 											onClick: requestReject,
 										},
-										draft !== "" ? t("rejectWithNote") : t("rejectPlain"),
+										hasDraft ? t("rejectWithNote") : t("rejectPlain"),
 										h("span", { style: shortcutHintStyle }, "Ctrl+Enter"),
 									),
 								),
@@ -1775,6 +1913,11 @@ window.__ModuleLoader__.load({
 				}
 			}
 			for (const item of delivered) blocks.push(deliveredNoticeBlock(t, item));
+			if (jumpStatus !== null) {
+				blocks.push(
+					h("div", { key: "jump-status", style: jumpStatusStyle, role: "status", "data-jump-status": "1" }, jumpStatus.text),
+				);
+			}
 			const logWindowNode = h(HostLogWindow, {
 				t,
 				uiSession: props.uiSession,
@@ -1850,7 +1993,29 @@ window.__ModuleLoader__.load({
 			const settings = useSettings();
 			const logEntries = useLogEntries();
 			const [logFilter, setLogFilter] = React.useState("all");
+			/** Local-log row whose details are open in the small dialog. */
+			const [logDetail, setLogDetail] = React.useState(undefined);
+			const [logDetailCopied, setLogDetailCopied] = React.useState(false);
+			React.useEffect(() => {
+				if (logDetail === undefined) return undefined;
+				setLogDetailCopied(false);
+				if (typeof globalThis.addEventListener !== "function") return undefined;
+				const onKeyDown = (event) => {
+					if (event.key !== "Escape") return;
+					event.preventDefault();
+					setLogDetail(undefined);
+				};
+				globalThis.addEventListener("keydown", onKeyDown);
+				return () => {
+					if (typeof globalThis.removeEventListener === "function") globalThis.removeEventListener("keydown", onKeyDown);
+				};
+			}, [logDetail]);
 			const [exportFailed, setExportFailed] = React.useState(false);
+			// The number input keeps its own text so the last digit can be cleared.
+			const [noticeMsText, setNoticeMsText] = React.useState(String(Math.round(settings.allowNoticeMs / 1000)));
+			React.useEffect(() => {
+				setNoticeMsText(String(Math.round(settings.allowNoticeMs / 1000)));
+			}, [settings.allowNoticeMs]);
 			const [updateState, setUpdateState] = React.useState({ kind: "idle" });
 			const checkingRef = React.useRef(false);
 
@@ -1882,28 +2047,11 @@ window.__ModuleLoader__.load({
 			}, [settings.updateCheck, runCheck]);
 
 			const onExport = React.useCallback(() => {
-				const text = formatLogExport(getLogEntries());
-				let ok = false;
-				try {
-					if (
-						typeof Blob === "function" &&
-						typeof URL !== "undefined" &&
-						typeof URL.createObjectURL === "function" &&
-						typeof document !== "undefined" &&
-						typeof document.createElement === "function"
-					) {
-						const blob = new Blob([text], { type: "application/json" });
-						const url = URL.createObjectURL(blob);
-						const anchor = document.createElement("a");
-						anchor.href = url;
-						anchor.download = "dsh-approval-log-" + new Date().toISOString().replace(/[:.]/g, "-") + ".json";
-						if (typeof anchor.click === "function") anchor.click();
-						if (typeof URL.revokeObjectURL === "function") URL.revokeObjectURL(url);
-						ok = true;
-					}
-				} catch {
-					ok = false;
-				}
+				const ok = downloadTextFile(
+					"dsh-approval-log-" + new Date().toISOString().replace(/[:.]/g, "-") + ".json",
+					"application/json",
+					formatLogExport(getLogEntries()),
+				);
 				setExportFailed(!ok);
 			}, []);
 
@@ -1929,17 +2077,19 @@ window.__ModuleLoader__.load({
 						min: 1,
 						max: 10,
 						step: 1,
-						value: String(Math.round(settings.allowNoticeMs / 1000)),
+						value: noticeMsText,
 						disabled: settings.allowNotice !== true,
 						style: { ...settingsNumberStyle, opacity: settings.allowNotice === true ? 1 : 0.5 },
 						"aria-label": t("allowNoticeMsLabel"),
 						onChange: (event) => {
 							const raw = event.target.value;
+							setNoticeMsText(raw);
 							if (raw === "") return;
 							const seconds = Number(raw);
 							if (!Number.isFinite(seconds)) return;
 							updateSettings({ allowNoticeMs: Math.round(seconds) * 1000 });
 						},
+						onBlur: () => setNoticeMsText(String(Math.round(settings.allowNoticeMs / 1000))),
 					}),
 				),
 				h("div", { style: settingsDescStyle }, t("allowNoticeMsDesc")),
@@ -1970,7 +2120,7 @@ window.__ModuleLoader__.load({
 							),
 							shown.length === 0
 								? h("div", { style: settingsStatusStyle }, t("logEmpty"))
-								: h("div", { style: logListStyle }, shown.map((entry) => logEntryRow(t, entry))),
+								: h("div", { style: logListStyle }, shown.map((entry) => logEntryRow(t, entry, { onOpen: setLogDetail }))),
 							exportFailed ? h("div", { style: settingsRiskOffStyle }, t("logExportFailed")) : null,
 							h(
 								"div",
@@ -2007,6 +2157,72 @@ window.__ModuleLoader__.load({
 							"div",
 							{ style: { ...settingsRowStyle, borderTop: "none", paddingTop: 0 } },
 							h("div", { style: settingsStatusStyle }, t("updateDisabledHint")),
+						);
+
+			const detailRow = (label, value) =>
+				value === undefined || value === null || value === ""
+					? null
+					: h("div", { style: logDialogRowStyle }, h("span", { style: logDialogLabelStyle }, label), h("span", { style: logDialogValueStyle }, String(value)));
+
+			const outcomeLabelOf = (entry) =>
+				entry.outcome === "allowed-once" ? t("logOutcomeAllowed") : entry.outcome === "rejected" ? t("logOutcomeRejected") : typeof entry.decidedAt === "number" ? t("logOutcomeUnknown") : t("logOutcomePending");
+
+			const copyDetail = async (entry) => {
+				const text = [
+					t("logDetailTime") + ": " + formatLogTime(entry.askedAt),
+					t("logDetailTool") + ": " + (entry.toolName === "" ? "?" : entry.toolName),
+					t("logDetailOutcome") + ": " + outcomeLabelOf(entry),
+					t("logDetailSession") + ": " + (entry.sessionTitle ?? shortSessionId(entry.sessionId)),
+					typeof entry.latencyMs === "number" ? t("logDetailLatency") + ": " + formatLatency(entry.latencyMs) : undefined,
+					entry.reason === undefined ? undefined : t("logDetailReason") + ": " + entry.reason,
+					entry.note === undefined ? undefined : t("logDetailNote") + ": " + entry.note,
+				]
+					.filter((line) => typeof line === "string" && line !== "")
+					.join("\n");
+				try {
+					if (typeof navigator !== "undefined" && navigator.clipboard !== undefined && typeof navigator.clipboard.writeText === "function") {
+						await navigator.clipboard.writeText(text);
+						setLogDetailCopied(true);
+					}
+				} catch {
+					/* the dialog stays readable without the clipboard */
+				}
+			};
+
+			const logDialog =
+				logDetail === undefined
+					? null
+					: h(
+							"div",
+							{
+								style: logDialogBackdropStyle,
+								onClick: (event) => {
+									if (event.target === event.currentTarget) setLogDetail(undefined);
+								},
+							},
+							h(
+								"div",
+								{ style: logDialogStyle, role: "dialog", "aria-modal": "true", "aria-label": t("logDetailTitle") },
+								h(
+									"div",
+									{ style: { display: "flex", alignItems: "center", gap: 8 } },
+									h("span", { style: { fontWeight: 600 } }, t("logDetailTitle")),
+									h("button", { type: "button", style: { ...settingsButtonStyle, marginLeft: "auto" }, onClick: () => setLogDetail(undefined) }, t("logDetailClose")),
+								),
+								detailRow(t("logDetailTime"), formatLogTime(logDetail.askedAt)),
+								detailRow(t("logDetailTool"), logDetail.toolName === "" ? "?" : logDetail.toolName),
+								detailRow(t("logDetailOutcome"), outcomeLabelOf(logDetail)),
+								detailRow(t("logDetailVia"), logDetail.via === "panel" ? t("logViaPanel") : t("logViaUnknown")),
+								detailRow(t("logDetailLatency"), typeof logDetail.latencyMs === "number" ? formatLatency(logDetail.latencyMs) : undefined),
+								detailRow(t("logDetailSession"), logDetail.sessionTitle ?? shortSessionId(logDetail.sessionId)),
+								detailRow(t("logDetailReason"), logDetail.reason),
+								detailRow(t("logDetailNote"), logDetail.note),
+								h(
+									"div",
+									{ style: logActionsStyle },
+									h("button", { type: "button", style: settingsButtonStyle, onClick: () => void copyDetail(logDetail) }, logDetailCopied ? t("logDetailCopied") : t("logDetailCopy")),
+								),
+							),
 						);
 
 			return h(
@@ -2097,6 +2313,7 @@ window.__ModuleLoader__.load({
 				}),
 				updatePanel,
 				h("div", { style: settingsDefaultStyle }, t("settingsDefaultNote")),
+				logDialog,
 			);
 		}
 
@@ -2115,7 +2332,8 @@ window.__ModuleLoader__.load({
 		}
 
 		/** One approval-log row: time, tool, outcome, via and optional details. */
-		function logEntryRow(t, entry) {
+		function logEntryRow(t, entry, options) {
+			const onOpen = options === undefined || options === null ? undefined : options.onOpen;
 			const outcomeText =
 				entry.outcome === "allowed-once"
 					? t("logOutcomeAllowed")
@@ -2127,7 +2345,22 @@ window.__ModuleLoader__.load({
 			const viaText = entry.via === "panel" ? t("logViaPanel") : t("logViaUnknown");
 			return h(
 				"div",
-				{ key: entry.id, style: logEntryStyle },
+				{
+					key: entry.id,
+					style: onOpen === undefined ? logEntryStyle : Object.assign({}, logEntryStyle, { cursor: "pointer" }),
+					role: onOpen === undefined ? undefined : "button",
+					tabIndex: onOpen === undefined ? undefined : 0,
+					"aria-label": onOpen === undefined ? undefined : t("logDetailOpen"),
+					onClick: onOpen === undefined ? undefined : () => onOpen(entry),
+					onKeyDown:
+						onOpen === undefined
+							? undefined
+							: (event) => {
+									if (event.key !== "Enter" && event.key !== " ") return;
+									event.preventDefault();
+									onOpen(entry);
+								},
+				},
 				h(
 					"div",
 					{ style: logHeadStyle },
@@ -2135,6 +2368,7 @@ window.__ModuleLoader__.load({
 					h("span", null, entry.toolName === "" ? "?" : entry.toolName),
 					h("span", { style: logMetaStyle }, outcomeText),
 					h("span", { style: logMetaStyle }, viaText),
+					onOpen === undefined ? null : h("span", { style: { marginLeft: "auto", color: "var(--dsw-alias-label-tertiary, #9a9a9a)" } }, "›"),
 				),
 				entry.sessionTitle !== undefined ? h("div", { style: logSubStyle }, t("logSession", { title: entry.sessionTitle })) : null,
 				entry.reason !== undefined ? h("div", { style: logSubStyle }, t("logReasonPrefix", { text: entry.reason })) : null,
@@ -2466,6 +2700,11 @@ window.__ModuleLoader__.load({
 				"    if(turn.finalReply){var reply=document.createElement('div');reply.className='reply';reply.textContent=turn.finalReply.text;section.appendChild(reply);}\n" +
 				"    doc.appendChild(section);\n" +
 				"  });\n" +
+				"  if(DATA.turns.length===0){\n" +
+				"    var bare=document.createElement('section');bare.className='turn';\n" +
+				"    (DATA.entries||[]).forEach(function(entry){total++;bare.appendChild(approvalCard(entry));var a=document.createElement('a');a.href='#ap-'+entry.approvalId;a.textContent=(entry.title||entry.toolName||'');side.appendChild(a);});\n" +
+				"    doc.appendChild(bare);\n" +
+				"  }\n" +
 				"  document.getElementById('count').textContent=total+' / '+(DATA.totals?DATA.totals.approvals:total);\n" +
 				"  applyFilter();\n" +
 				"  jump();\n" +
@@ -2489,6 +2728,14 @@ window.__ModuleLoader__.load({
 				"    var textHit=q!==''&&texts.indexOf(q)>=0;\n" +
 				"    section.classList.toggle('hidden', !(any||textHit));\n" +
 				"  });\n" +
+				"  if(DATA.turns.length===0){\n" +
+				"    (DATA.entries||[]).forEach(function(entry){\n" +
+				"      var box=document.getElementById('ap-'+entry.approvalId);if(!box)return;\n" +
+				"      var okFilter=filter==='all'||(filter==='rejected'&&entry.outcome==='rejected')||(filter==='note'&&entry.note);\n" +
+				"      var ok=okFilter&&(q===''||entryText(entry).indexOf(q)>=0);\n" +
+				"      box.classList.toggle('hidden',!ok);if(ok)shown++;\n" +
+				"    });\n" +
+				"  }\n" +
 				"  document.getElementById('count').textContent=shown+' / '+(DATA.totals?DATA.totals.approvals:shown);\n" +
 				"}\n" +
 				"function jump(){\n" +
@@ -2600,89 +2847,6 @@ window.__ModuleLoader__.load({
 		}
 
 		/**
-		 * Best-effort precise position: find the tool call that asked for this
-		 * approval (data-chat-call-id), open its disclosure, and scroll it into
-		 * view. Falls back to the owning turn (data-chat-turn) when the call node
-		 * is not mounted yet. Read-only except for disclosure clicks.
-		 */
-		/** Viewport metrics for one conversation node, used by the jump report. */
-		/**
-		 * A node inside a collapsed process group has no box, so scrolling it does
-		 * nothing. Open the hidden ancestor first, then report whether it now has
-		 * layout.
-		 */
-		/**
-		 * Collapsed step groups keep their tool cards unmounted; clicking each group
-		 * header brings the cards into the DOM so they can be found and opened.
-		 */
-		function expandTurnGroups(turnNode, limit) {
-			const clicked = [];
-			try {
-				const seats = Array.from(turnNode.querySelectorAll('[data-step-process]')).slice(0, limit);
-				for (const seat of seats) {
-					const toggle = seat.querySelector('button[aria-expanded="false"], [role="button"][aria-expanded="false"]');
-					if (toggle === null || toggle.closest("a") !== null) continue;
-					try {
-						toggle.click();
-						clicked.push((toggle.textContent ?? "").trim().slice(0, 40));
-					} catch {
-						/* keep going */
-					}
-				}
-			} catch {
-				/* reading the DOM is best effort */
-			}
-			return clicked;
-		}
-
-		/** Compact DOM inventory for the jump report. */
-		/** Click icon-only disclosure headers (the process group chevron). */
-		/**
-		 * The chat binds useGroupAction to the member wrapper while it is hidden,
-		 * so a click on that wrapper is what opens the enclosing step group.
-		 */
-		function expandHiddenProcesses(turnNode, limit) {
-			const clicked = [];
-			try {
-				const hidden = Array.from(turnNode.querySelectorAll('[data-turn-process-hidden="true"]')).slice(0, limit);
-				for (const node of hidden) {
-					try {
-						node.click();
-						clicked.push('hidden-member');
-					} catch {
-						/* keep going */
-					}
-				}
-			} catch {
-				/* best effort */
-			}
-			return clicked;
-		}
-
-		async function ensureNodeVisible(node) {
-			for (let attempt = 0; attempt < 6; attempt += 1) {
-				if (node.getClientRects().length > 0) return true;
-				const hidden = node.closest('[hidden], [data-turn-process-hidden="true"]');
-				if (hidden === null) return false;
-				const around = hidden.parentElement ?? hidden;
-				const toggles = Array.from(around.querySelectorAll('[aria-expanded="false"], [role="button"], button')).slice(0, 6);
-				let clicked = false;
-				for (const toggle of toggles) {
-					if (toggle.closest("a") !== null) continue;
-					try {
-						toggle.click();
-						clicked = true;
-					} catch {
-						/* keep trying the next one */
-					}
-				}
-				if (!clicked) return false;
-				await delay(200);
-			}
-			return node.getClientRects().length > 0;
-		}
-
-		/**
 		 * Locate the tool call that asked for this approval, open its disclosure,
 		 * and hold it in view while the conversation finishes its own scrolling.
 		 */
@@ -2703,32 +2867,39 @@ window.__ModuleLoader__.load({
 			return fallback;
 		}
 
-		/** The shell restores its reading position after a session switch. */
-		async function waitForScrollSettle(ms) {
-			const end = Date.now() + ms;
-			let last = null;
-			let stable = 0;
-			while (Date.now() < end) {
-				const node = document.querySelector('[data-conversation-scroll]');
-				const top = node === null ? null : Math.round(node.scrollTop);
-				if (top !== null && top === last) stable += 150;
-				else stable = 0;
-				last = top;
-				if (stable >= 600) return { top, settled: true };
-				await delay(150);
+		/**
+		 * The band a reader actually sees: the scrollport minus the sticky composer
+		 * that covers its floor. Centring against the raw scrollport put nodes behind
+		 * the composer, which reads as "it jumped somewhere else".
+		 */
+		function visibleBand(scroller) {
+			const rect = scroller.getBoundingClientRect();
+			let bottom = rect.bottom;
+			try {
+				const composer = scroller.querySelector("[data-composer-seat]");
+				if (composer !== null && composer !== undefined) {
+					const box = composer.getBoundingClientRect();
+					if (box.height > 0 && box.top > rect.top + 40) bottom = Math.min(bottom, box.top);
+				}
+			} catch {
+				/* best effort */
 			}
-			return { top: last, settled: false };
+			return { top: rect.top, bottom };
 		}
 
-				/** Scroll one freshly queried node to the middle of the conversation. */
+		/** Scroll one freshly queried node to the middle of the conversation. */
 		function centerOnce(selector) {
 			const node = findVisibleNode(selector);
 			const scroller = node === null ? null : node.closest('[data-conversation-scroll]');
 			if (node === null || scroller === null) return { found: false };
-			const scrollerRect = scroller.getBoundingClientRect();
+			const band = visibleBand(scroller);
+			const bandHeight = Math.max(1, band.bottom - band.top);
 			const nodeRect = node.getBoundingClientRect();
-			const height = Math.min(nodeRect.height, scroller.clientHeight);
-			const delta = nodeRect.top - scrollerRect.top - (scroller.clientHeight - height) / 2;
+			const height = Math.min(nodeRect.height, bandHeight);
+			const fits = nodeRect.height <= bandHeight - 8;
+			// Tall nodes (a whole turn) are aligned to the band's top instead of being
+			// centred, because centring a taller-than-viewport box lands past its start.
+			const delta = fits ? nodeRect.top - band.top - (bandHeight - height) / 2 : nodeRect.top - band.top - 8;
 			if (Math.abs(delta) > 8) scroller.scrollTop += delta;
 			return {
 				found: true,
@@ -2736,14 +2907,97 @@ window.__ModuleLoader__.load({
 				scrollTop: Math.round(scroller.scrollTop),
 				scrollHeight: scroller.scrollHeight,
 				clientHeight: scroller.clientHeight,
-				inView: nodeRect.top >= scrollerRect.top - 4 && nodeRect.bottom <= scrollerRect.bottom + 4,
+				band: Math.round(bandHeight),
+				inView: fits ? nodeRect.top >= band.top - 4 && nodeRect.bottom <= band.bottom + 4 : nodeRect.top >= band.top - 4 && nodeRect.top <= band.bottom - 32,
 			};
+		}
+
+		/**
+		 * Keep a node centred for a while. The first jump after a session switch can
+		 * be overridden by the host's own reading-position restore or by history
+		 * still paging in, so landing once is not enough: hold until it stays put.
+		 */
+		async function holdInView(selector, ms) {
+			const end = Date.now() + ms;
+			let stableSince = null;
+			let last = { found: false };
+			// A reader who scrolls during the hold owns the view: stop immediately.
+			let interrupted = false;
+			const stop = () => {
+				interrupted = true;
+			};
+			const types = ["wheel", "pointerdown", "keydown", "touchstart"];
+			try {
+				for (const type of types) globalThis.addEventListener(type, stop, { passive: true, capture: true });
+			} catch {
+				/* the hold works without them */
+			}
+			try {
+				while (Date.now() < end && interrupted !== true) {
+					last = centerOnce(selector);
+					if (last.found === true && last.inView === true) {
+						if (stableSince === null) stableSince = Date.now();
+						if (Date.now() - stableSince >= 500) return { held: true, interrupted, last };
+					} else {
+						stableSince = null;
+					}
+					await delay(200);
+				}
+				return { held: stableSince !== null || interrupted === true, interrupted, last };
+			} finally {
+				try {
+					for (const type of types) globalThis.removeEventListener(type, stop, { capture: true });
+				} catch {
+					/* best effort */
+				}
+			}
 		}
 
 		/**
 		 * Keep a freshly queried node centred until the paged transcript settles.
 		 * Returns the last sample so the jump can report where it landed.
 		 */
+		/** Resolve after two animation frames, once layout has settled. */
+		function twoFrames() {
+			return new Promise((resolve) => {
+				try {
+					globalThis.requestAnimationFrame(() => globalThis.requestAnimationFrame(() => resolve()));
+				} catch {
+					resolve();
+				}
+			});
+		}
+
+		/**
+		 * Open only the collapsed group that hides this node. Expanding every group of
+		 * a turn re-lays the whole transcript and throws away the offset just measured.
+		 */
+		async function unwrapNode(node) {
+			let element = node;
+			for (let depth = 0; depth < 4; depth += 1) {
+				const hidden = element === null || element === undefined ? null : element.closest('[hidden], [data-turn-process-hidden="true"]');
+				if (hidden === null) break;
+				const group = hidden.closest("[data-step-process]") ?? hidden.parentElement;
+				let toggle = null;
+				try {
+					toggle = group === null ? null : group.querySelector('button[aria-expanded="false"], [role="button"][aria-expanded="false"]');
+				} catch {
+					toggle = null;
+				}
+				try {
+					if (toggle !== null) toggle.click();
+					else hidden.click();
+				} catch {
+					break;
+				}
+				await delay(140);
+				element = hidden.parentElement;
+			}
+			// The tool card itself may be a disclosure; open it now that it has a box.
+			openDisclosures(node, 1);
+			await delay(80);
+		}
+
 		async function centerNode(selector, ms) {
 			const samples = [];
 			const end = Date.now() + ms;
@@ -2760,114 +3014,138 @@ window.__ModuleLoader__.load({
 		 * and hold it in view while the paged transcript settles.
 		 */
 
-		/**
-		 * Temporary probe for the jump: records the element chain above the target
-		 * with computed overflow and scroll metrics, so the real scroller can be
-		 * identified instead of guessed.
-		 */
-		function recordScrollChain(label, node) {
-			try {
-				if (typeof document === 'undefined' || typeof globalThis.getComputedStyle !== 'function') return;
-				const chain = [];
-				let element = node;
-				for (let depth = 0; depth < 14 && element !== null && element !== undefined; depth += 1) {
-					try {
-						const style = globalThis.getComputedStyle(element);
-						chain.push({
-							depth,
-							tag: element.tagName === undefined ? undefined : element.tagName.toLowerCase(),
-							cls: String(element.className ?? '').slice(0, 50),
-							attrs: Array.from(element.attributes ?? []).map((attribute) => attribute.name).filter((name) => name.startsWith('data-')).slice(0, 4),
-							overflowY: style === null || style === undefined ? undefined : style.overflowY,
-							scrollHeight: element.scrollHeight,
-							clientHeight: element.clientHeight,
-							scrollTop: Math.round(element.scrollTop),
-						});
-					} catch {
-						/* probe only */
-					}
-					element = element.parentElement;
-				}
-				const scrolling = document.scrollingElement;
-				const existing = (() => {
-					try {
-						const raw = globalThis.localStorage.getItem('dsh-approval-reason-dock:scroll:v1');
-						return raw === null ? [] : JSON.parse(raw);
-					} catch {
-						return [];
-					}
-							})();
-				existing.push({
-					label,
-					at: Date.now(),
-					scrollingElement: scrolling === null ? null : { tag: scrolling.tagName.toLowerCase(), scrollTop: Math.round(scrolling.scrollTop), scrollHeight: scrolling.scrollHeight, clientHeight: scrolling.clientHeight },
-					chain,
-				});
-				while (existing.length > 12) existing.shift();
-				globalThis.localStorage.setItem('dsh-approval-reason-dock:scroll:v1', JSON.stringify(existing));
-			} catch {
-				/* probe only */
-			}
-		}
+
+
 		/** sessionId -> the last explicit jump, so returning to a session restores it. */
 		const recentJumps = new Map();
 
-		async function revealApproval(turn, callId) {
+		/**
+		 * The host's turn rail is the only public entry to its turn navigation:
+		 * clicking a mark runs the host's own jump (paging, landing, follow release).
+		 */
+		function turnRail() {
+			try {
+				const rails = [];
+				for (const nav of Array.from(document.querySelectorAll("nav"))) {
+					const mark = nav.querySelector("button[data-index]");
+					const scroller = nav.firstElementChild;
+					if (mark === null || scroller === null || scroller === undefined) continue;
+					if (typeof scroller.scrollTop !== "number" || scroller.clientHeight < 24) continue;
+					rails.push({ nav, scroller, host: nav.closest("[data-conversation-scroll]") });
+				}
+				// A background copy could carry its own rail: prefer the one showing turn rows.
+				const live = rails.find((rail) => rail.host !== null && rail.host !== undefined && rail.host.querySelector("[data-chat-turn]") !== null);
+				return live ?? rails[0] ?? null;
+			} catch {
+				/* best effort */
+			}
+			return null;
+		}
+
+		/** Turn number a rail mark stands for, read from its localized label. */
+		function railTurn(mark) {
+			const label = mark.getAttribute("aria-label") ?? "";
+			const match = /(\d+)/.exec(label);
+			return match === null ? null : Number(match[1]);
+		}
+
+		/**
+		 * Bring one turn mark into the rail window and click it, so the host lands
+		 * the turn itself. Returns whether the host was asked to navigate.
+		 */
+		async function landOnTurn(turn, budget) {
+			const deadline = Date.now() + budget;
+			let rail = turnRail();
+			while (rail === null && Date.now() < deadline) {
+				await delay(150);
+				rail = turnRail();
+			}
+			if (rail === null) return false;
+			const { nav, scroller } = rail;
+			// The rail is a fixed-pitch list: one turn per ten pixels.
+			scroller.scrollTop = Math.max(0, (turn - 1) * 10 - scroller.clientHeight / 2);
+			while (Date.now() < deadline) {
+				await delay(120);
+				const marks = Array.from(nav.querySelectorAll("button[data-index]"));
+				const hit = marks.find((mark) => railTurn(mark) === turn);
+				if (hit !== undefined) {
+					try {
+						hit.click();
+					} catch {
+						return false;
+					}
+					return true;
+				}
+				if (marks.length === 0) return false;
+				// Steer by the mark nearest the rail's middle until the target mounts.
+				const middle = scroller.getBoundingClientRect().top + scroller.clientHeight / 2;
+				let centre = null;
+				let centreGap = Number.POSITIVE_INFINITY;
+				for (const mark of marks) {
+					const rect = mark.getBoundingClientRect();
+					const gap = Math.abs(rect.top + rect.height / 2 - middle);
+					if (gap >= centreGap) continue;
+					const number = railTurn(mark);
+					if (number === null) continue;
+					centre = number;
+					centreGap = gap;
+				}
+				if (centre === null) return false;
+				const before = scroller.scrollTop;
+				scroller.scrollTop = Math.max(0, before + (turn - centre) * 10);
+				if (scroller.scrollTop === before) return false;
+			}
+			return false;
+		}
+
+async function revealApproval(turn, callId) {
 			if (typeof document === "undefined") return false;
-			recordScrollChain('jump-start', null);
 			const callSelector = callId === undefined || callId === null ? undefined : '[data-chat-call-id="' + attributeValue(callId) + '"]';
 			const turnSelector = turn === undefined || turn === null ? undefined : '[data-chat-turn="' + attributeValue(turn) + '"]';
-			const deadline = Date.now() + 12000;
-			let turnAttempts = 0;
+			// Only the window the host already mounted is worth touching. Paging a long
+			// session back by scrolling was slow and fought the host's own restore, so
+			// older approvals fall back to the search snippet instead.
+			const deadline = Date.now() + 4000;
+			let navigated = false;
+			let railRetryAt = 0;
 			while (Date.now() < deadline) {
-				if (callSelector !== undefined) {
-					const node = findVisibleNode(callSelector);
-					if (node !== null) {
-						recordScrollChain('call-before', node);
-						await ensureNodeVisible(node);
-						openDisclosures(node, 2);
-						try {
-							const processButton = turn === undefined || turn === null ? null : document.querySelector('button[data-turn-process="' + attributeValue(turn) + '"]');
-							if (
-								processButton !== null &&
-								processButton.getAttribute("data-open") === null &&
-								processButton.getAttribute("aria-expanded") !== "true"
-							) {
-								processButton.click();
-							}
-						} catch {
-							/* opening the step group is best effort */
-						}
-						await delay(150);
-						await centerNode(callSelector, 2200);
-						await delay(500);
-						const settled = await centerNode(callSelector, 1400);
-						recordScrollChain('call-after', node);
-						if (settled.last.inView === true) return true;
+				// The rail appears only after the session's turn list commits, so keep
+				// asking while the window is open instead of giving up on the first look.
+				if (navigated !== true && turn !== undefined && turn !== null && Date.now() >= railRetryAt) {
+					if (turnRail() === null) {
+						railRetryAt = Date.now() + 300;
+					} else {
+						railRetryAt = Date.now() + 800;
+						navigated = await landOnTurn(turn, 1200);
+							if (navigated) await delay(400);
 					}
+				}
+				const node = callSelector === undefined ? null : findVisibleNode(callSelector);
+				if (node !== null) {
+					await unwrapNode(node);
+					await twoFrames();
+					const settled = await centerNode(callSelector, 500);
+					if (settled.last.inView === true) {
+						const held = await holdInView(callSelector, 900);
+						if (held.held === true) return true;
+					}
+					scrollNodeIntoView(node);
+					await delay(200);
+					continue;
 				}
 				const turnNode = turnSelector === undefined ? null : findVisibleNode(turnSelector);
 				if (turnNode !== null) {
-					recordScrollChain('turn-found', turnNode);
-					await ensureNodeVisible(turnNode);
-					if (turnAttempts < 3) {
-						expandTurnGroups(turnNode, 6);
-						expandHiddenProcesses(turnNode, 3);
-						turnAttempts += 1;
-						await delay(300);
-						continue;
+					// No bulk expansion here: opening every process group of a turn re-lays
+					// the transcript and invalidates any offset we just measured.
+					await twoFrames();
+					const centered = await centerNode(turnSelector, 700);
+					if (centered.last.inView === true) {
+						const held = await holdInView(turnSelector, 800);
+						if (held.held === true) return true;
 					}
-					const centered = await centerNode(turnSelector, 1500);
-					if (centered.last.inView === true) return true;
 				}
-				const scroller = document.querySelector("[data-conversation-scroll]");
-				if (scroller !== null) {
-					const next = Math.max(0, scroller.scrollTop - Math.max(200, scroller.clientHeight * 4));
-					if (next !== scroller.scrollTop) scroller.scrollTop = next;
-				}
-				await delay(300);
+				await delay(200);
 			}
-			recordScrollChain('not-found', null);
 			return false;
 		}
 				/* ---------------------------------------------- log window (theme-aware) */
@@ -2960,6 +3238,15 @@ window.__ModuleLoader__.load({
 			return React.useSyncExternalStore(subscribeLogWindow, getLogWindowState, getLogWindowState);
 		}
 
+		// The right sidebar keeps one log tab per session, so a jump that switches
+		// sessions remounts this panel under another session. Remember what the
+		// reader was looking at (session, view, filter, query, scroll) and restore
+		// it, instead of snapping back to the session the tab is docked in.
+		let logPanelMemory = { sessionId: undefined, view: undefined, filter: "all", query: "", scrollTop: 0 };
+		function rememberLogPanel(patch) {
+			logPanelMemory = Object.assign({}, logPanelMemory, patch === undefined || patch === null ? {} : patch);
+		}
+
 		const hostStyles = {
 			backdrop: { position: "fixed", inset: 0, zIndex: 80, background: "rgba(0, 0, 0, 0.55)", display: "flex", alignItems: "center", justifyContent: "center", padding: 24, pointerEvents: "auto" },
 			window: { width: "min(1080px, 96vw)", height: "min(780px, 88vh)", display: "flex", flexDirection: "column", background: "var(--dsw-alias-bg-layer-1, #161616)", color: "var(--dsw-alias-label-primary, #e8e8e8)", border: "1px solid var(--dsw-alias-border-l2, #3a3a3a)", borderRadius: 14, boxShadow: "0 18px 48px rgba(0, 0, 0, 0.45)", overflow: "hidden" },
@@ -2972,8 +3259,10 @@ window.__ModuleLoader__.load({
 			turn: { border: "1px solid var(--dsw-alias-border-l2, #3a3a3a)", borderRadius: 12, padding: "10px 12px", marginBottom: 14, background: "var(--dsw-alias-bg-layer-2, #1e1e1e)" },
 			turnHead: { fontSize: 13, color: "var(--dsw-alias-label-secondary, #b9b9b9)", fontWeight: 600, marginBottom: 6 },
 			userRow: { display: "flex", justifyContent: "flex-end", margin: "8px 0" },
-			userBubble: { maxWidth: "78%", whiteSpace: "pre-wrap", textAlign: "right", background: "rgba(88, 143, 255, 0.16)", borderRight: "3px solid var(--dsw-alias-state-warn-label, #e0a45e)", borderRadius: 10, padding: "7px 11px" },
+			userBubble: { maxWidth: "78%", whiteSpace: "pre-wrap", textAlign: "right", background: "rgba(88, 143, 255, 0.16)", borderRight: "3px solid var(--dsw-alias-state-warn-label, #e0a45e)", borderRadius: 10, padding: "7px 11px", margin: "8px 0" },
 			reply: { whiteSpace: "pre-wrap", background: "var(--dsw-alias-bg-layer-1, #161616)", borderLeft: "3px solid var(--dsw-alias-border-l2, #3a3a3a)", borderRadius: 8, padding: "7px 11px", margin: "8px 0 2px" },
+			// Mid-turn assistant text: plain transcript prose, not a bubble.
+			assistant: { whiteSpace: "pre-wrap", margin: "10px 2px", color: "var(--dsw-alias-label-primary, #e8e8e8)" },
 			card: { border: "1px solid var(--dsw-alias-border-l2, #3a3a3a)", borderLeft: "4px solid var(--dsw-alias-state-success-primary, #4ec9a0)", borderRadius: 10, padding: "8px 10px", margin: "8px 0", background: "var(--dsw-alias-bg-layer-1, #161616)" },
 			meta: { color: "var(--dsw-alias-label-tertiary, #9a9a9a)", fontSize: 12, marginTop: 2, whiteSpace: "pre-wrap" },
 			actions: { display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 },
@@ -3010,7 +3299,21 @@ window.__ModuleLoader__.load({
 		function HostLogWindow(props) {
 			const state = useLogWindowState();
 			const t = props.t;
-			if (state.open !== true) return null;
+			const open = state.open === true;
+			// Escape closes the dialog, like the backdrop click does.
+			React.useEffect(() => {
+				if (!open || typeof globalThis.addEventListener !== "function") return undefined;
+				const onKeyDown = (event) => {
+					if (event.key !== "Escape") return;
+					event.preventDefault();
+					setLogWindowState({ open: false });
+				};
+				globalThis.addEventListener("keydown", onKeyDown);
+				return () => {
+					if (typeof globalThis.removeEventListener === "function") globalThis.removeEventListener("keydown", onKeyDown);
+				};
+			}, [open]);
+			if (!open) return null;
 			const close = () => setLogWindowState({ open: false });
 			return h(
 				"div",
@@ -3042,6 +3345,38 @@ window.__ModuleLoader__.load({
 			);
 		}
 
+		/**
+		 * One turn as an ordered timeline: user text, approvals and their notes,
+		 * mid-turn assistant text. Shared by the tree view and the context card.
+		 */
+		function turnTimeline(turn) {
+			const items = [];
+			try {
+				for (const message of turn.userMessages ?? []) {
+					items.push({ key: "u" + items.length, time: message.time, kind: "user", text: message.text });
+				}
+				for (const entry of turn.approvals ?? []) {
+					items.push({ key: "a" + entry.approvalId, time: entry.askedAt, kind: "approval", entry });
+					if (typeof entry.noteRaw === "string" && entry.noteRaw !== "") {
+						items.push({ key: "n" + entry.approvalId, time: entry.noteAt ?? entry.decidedAt ?? entry.askedAt, kind: "note", text: entry.noteRaw });
+					}
+				}
+				for (const [index, message] of (Array.isArray(turn.assistantTexts) ? turn.assistantTexts : []).entries()) {
+					const isFinal =
+						turn.finalReply !== undefined &&
+						turn.finalReply !== null &&
+						turn.finalReply.time === message.time &&
+						turn.finalReply.text === message.text;
+					if (isFinal) continue;
+					items.push({ key: "s" + index, time: message.time, kind: "assistant", text: message.text });
+				}
+				items.sort((left, right) => (left.time ?? 0) - (right.time ?? 0));
+			} catch {
+				/* a malformed turn must not break the panel */
+			}
+			return items;
+		}
+
 		function HostLogPanel(props) {
 			const t = props.t;
 			const uiSession = props.uiSession;
@@ -3049,20 +3384,64 @@ window.__ModuleLoader__.load({
 			const initial = props.initialData;
 			const currentSessionId = useCurrentSessionId(uiSession === undefined || uiSession === null ? undefined : uiSession.current);
 			const [sessions, setSessions] = React.useState(Array.isArray(initial?.sessions) ? initial.sessions : []);
-			const [sessionId, setSessionId] = React.useState(initial?.sessionId ?? props.initialSessionId);
+			const [sessionId, setSessionId] = React.useState(initial?.sessionId ?? props.initialSessionId ?? logPanelMemory.sessionId);
 			const [status, setStatus] = React.useState(initial === undefined ? "loading" : "ready");
 			const [error, setError] = React.useState(undefined);
 			const [log, setLog] = React.useState(initial?.log);
 			const [tree, setTree] = React.useState(initial?.tree);
-			const [view, setView] = React.useState(props.initialView === "list" ? "list" : "tree");
-			const [filter, setFilter] = React.useState("all");
-			const [query, setQuery] = React.useState("");
+			const [view, setView] = React.useState(props.initialView === "list" ? "list" : logPanelMemory.view === "list" ? "list" : "tree");
+			const [filter, setFilter] = React.useState(["all", "allowed", "rejected", "note"].includes(logPanelMemory.filter) ? logPanelMemory.filter : "all");
+			const [query, setQuery] = React.useState(logPanelMemory.query === undefined ? "" : logPanelMemory.query);
 			const [expandedId, setExpandedId] = React.useState(undefined);
 			const [details, setDetails] = React.useState({});
 			const [highlightId, setHighlightId] = React.useState(undefined);
+			/** Turn whose local context is expanded under an approval card (list view). */
 			const [toast, setToast] = React.useState(undefined);
+			const scrollRef = React.useRef(null);
+			const restoredRef = React.useRef(false);
 			const aliveRef = React.useRef(true);
 			const stampRef = React.useRef(undefined);
+			/** Monotonic token so a slow answer cannot overwrite a newer request. */
+			const reqRef = React.useRef(0);
+			// The tab stays mounted across sessions, so a docked-but-hidden panel must
+			// not decode session logs at boot: that work belongs to the first paint that
+			// actually shows it.
+			const [shown, setShown] = React.useState(initial !== undefined);
+			React.useEffect(() => {
+				let alive = true;
+				let tries = 0;
+				const check = () => {
+					if (!alive) return;
+					const node = scrollRef.current;
+					const box = node === null || node === undefined || typeof node.getBoundingClientRect !== "function" ? null : node.getBoundingClientRect();
+					if (box !== null && box.width > 20 && box.height > 20) {
+						setShown(true);
+						return;
+					}
+					tries += 1;
+					if (tries < 240) globalThis.setTimeout(check, 400);
+				};
+				const timer = globalThis.setTimeout(check, 250);
+				return () => {
+					alive = false;
+					globalThis.clearTimeout(timer);
+				};
+			}, []);
+
+			React.useEffect(() => {
+				rememberLogPanel({ sessionId });
+			}, [sessionId]);
+			React.useEffect(() => {
+				rememberLogPanel({ view, filter, query });
+			}, [view, filter, query]);
+			// Restore the reading position once, after the remembered session has data.
+			React.useEffect(() => {
+				if (restoredRef.current || status !== "ready") return;
+				const node = scrollRef.current;
+				if (node === null || node === undefined) return;
+				restoredRef.current = true;
+				if (logPanelMemory.scrollTop > 0) node.scrollTop = logPanelMemory.scrollTop;
+			}, [status]);
 
 			React.useEffect(() => {
 				aliveRef.current = true;
@@ -3071,16 +3450,24 @@ window.__ModuleLoader__.load({
 				};
 			}, []);
 
-			const refresh = React.useCallback(async (target) => {
+			const refresh = React.useCallback(async (target, options) => {
+				const quiet = options !== undefined && options !== null && options.quiet === true;
 				if (target === undefined || target === null || target === "") return;
-				setStatus("loading");
-				setError(undefined);
+				// Late answers must not overwrite a newer session's view.
+				const token = reqRef.current + 1;
+				reqRef.current = token;
+				if (!quiet) {
+					setStatus("loading");
+					setError(undefined);
+				}
 				const [logResult, treeResult] = await Promise.all([
 					fetchHostJson("log", { sessionId: target, limit: HOST_LOG_PAGE_LIMIT }),
 					fetchHostJson("tree", { sessionId: target, turnLimit: HOST_TREE_TURN_LIMIT }),
 				]);
-				if (!aliveRef.current) return;
+				if (!aliveRef.current || token !== reqRef.current) return;
 				if (logResult.ok !== true) {
+					// A background poll keeps the last good view instead of replacing it.
+					if (quiet) return;
 					setStatus("failed");
 					setError(logResult.error);
 					return;
@@ -3091,17 +3478,19 @@ window.__ModuleLoader__.load({
 				setStatus("ready");
 			}, []);
 
-			React.useEffect(() => {
-				if (initial !== undefined) return;
-				let cancelled = false;
+			/**
+			 * The session picker decodes every session log on disk, so it loads when the
+			 * reader opens the picker instead of on mount. Startup stays cheap.
+			 */
+			const sessionsAsked = React.useRef(false);
+			const loadSessions = React.useCallback(() => {
+				if (initial !== undefined || sessionsAsked.current === true) return;
+				sessionsAsked.current = true;
 				void (async () => {
 					const result = await fetchHostJson("sessions", { limit: HOST_SESSION_LIMIT });
-					if (cancelled || !aliveRef.current) return;
+					if (!aliveRef.current) return;
 					if (result.ok === true) setSessions(Array.isArray(result.body.sessions) ? result.body.sessions : []);
 				})();
-				return () => {
-					cancelled = true;
-				};
 			}, [initial]);
 
 			React.useEffect(() => {
@@ -3116,13 +3505,15 @@ window.__ModuleLoader__.load({
 			}, [initial, sessions, sessionId]);
 
 			React.useEffect(() => {
-				if (initial !== undefined) return;
+				if (initial !== undefined || shown !== true) return;
 				if (sessionId === undefined) return;
-				void refresh(sessionId);
-			}, [initial, sessionId, refresh]);
+				// Let the first paint win; the decode is not needed to show the shell.
+				const timer = globalThis.setTimeout(() => void refresh(sessionId), 1200);
+				return () => globalThis.clearTimeout(timer);
+			}, [initial, sessionId, refresh, shown]);
 
 			React.useEffect(() => {
-				if (initial !== undefined) return;
+				if (initial !== undefined || shown !== true) return;
 				if (sessionId === undefined) return;
 				const timer = globalThis.setInterval(() => {
 					try {
@@ -3133,36 +3524,13 @@ window.__ModuleLoader__.load({
 					void (async () => {
 						const result = await fetchHostJson("stat", { sessionId });
 						if (!aliveRef.current || result.ok !== true || result.body === undefined || result.body.file === undefined) return;
-						if (result.body.file.mtimeMs !== stampRef.current) await refresh(sessionId);
+						if (result.body.file.mtimeMs !== stampRef.current) await refresh(sessionId, { quiet: true });
 					})();
 				}, HOST_POLL_MS);
 				return () => globalThis.clearInterval(timer);
-			}, [initial, sessionId, refresh]);
+			}, [initial, sessionId, refresh, shown]);
 
 
-			/* A jump is a reading position the shell does not persist: restore it on return. */
-			React.useEffect(() => {
-				if (currentSessionId === undefined || currentSessionId === null) return undefined;
-				const pending = recentJumps.get(currentSessionId);
-				if (pending === undefined) return undefined;
-				if (Date.now() - pending.at > 30 * 60 * 1000) {
-					recentJumps.delete(currentSessionId);
-					return undefined;
-				}
-				const timer = globalThis.setTimeout(() => {
-					if (!aliveRef.current) return;
-					void (async () => {
-						let found = false;
-						try {
-							found = await revealApproval(pending.turn, pending.callId);
-						} catch {
-							found = false;
-						}
-						if (aliveRef.current && found === true) setToast(t("hostLogLocated", { turn: pending.turn ?? "?" }));
-					})();
-				}, 900);
-				return () => globalThis.clearTimeout(timer);
-			}, [currentSessionId, t]);
 			React.useEffect(() => {
 				if (highlightId === undefined) return;
 				try {
@@ -3208,7 +3576,23 @@ window.__ModuleLoader__.load({
 							uiWorkspace.openSession(target);
 							recentJumps.set(target, { turn, callId, at: Date.now() });
 							if (typeof closeWindow === "function" && getLogWindowState().open === true) closeWindow();
-							setToast(t("hostLogSwitching"));
+							// The log tab is bound to the session that opened it, so carry it
+							// across the switch; the result line lives in the frame overlay,
+							// which the switch cannot unmount.
+							if (typeof logTabOpener === "function") {
+								const follow = (attempt) => {
+									globalThis.setTimeout(() => {
+										try {
+											logTabOpener(target);
+										} catch {
+											/* the tab is best effort */
+										}
+										if (attempt < 1) follow(attempt + 1);
+									}, 250 + attempt * 700);
+								};
+								follow(0);
+							}
+							setJumpStatus(t("hostLogSwitching"));
 							const revealNow = target === currentSessionId;
 							if (revealNow) {
 							void (async () => {
@@ -3218,8 +3602,8 @@ window.__ModuleLoader__.load({
 								} catch {
 									found = false;
 								}
-								if (!aliveRef.current) return;
-								setToast(found ? t("hostLogLocated", { turn: turn === undefined ? "?" : turn }) : t("hostLogFallback", { turn: turn === undefined ? "?" : turn }));
+								setJumpStatus(found ? t("hostLogLocated", { turn: turn === undefined ? "?" : turn }) : t("hostLogLocateFailed", { turn: turn === undefined ? "?" : turn }));
+								if (found === true) recentJumps.delete(target);
 							})();
 								}
 							return true;
@@ -3227,7 +3611,7 @@ window.__ModuleLoader__.load({
 					} catch {
 						/* navigation is best effort */
 					}
-					setToast(t("hostLogCopyFailed"));
+					setToast(t("hostLogSwitchFailed"));
 					return false;
 				},
 				[closeWindow, currentSessionId, t, uiWorkspace],
@@ -3242,7 +3626,8 @@ window.__ModuleLoader__.load({
 					if (result.ok === true && result.body !== undefined && result.body.entry !== undefined) {
 						setDetails((previous) => ({ ...previous, [entry.approvalId]: result.body.entry }));
 					} else {
-						setDetails((previous) => ({ ...previous, [entry.approvalId]: entry }));
+						// Show the summary for now and leave the cache cold, so a later
+						// click retries instead of being stuck on the failed answer.
 					}
 				},
 				[details, sessionId],
@@ -3328,7 +3713,7 @@ window.__ModuleLoader__.load({
 				setQuery("");
 				setView("tree");
 				setHighlightId(entry.approvalId);
-				setToast(t("hostLogLocated", { turn: entry.turn ?? "?" }));
+				setToast(t("hostLogLocatePanel", { turn: entry.turn ?? "?" }));
 			};
 
 			const renderCard = (entry, options) => {
@@ -3348,7 +3733,7 @@ window.__ModuleLoader__.load({
 					h(
 						"div",
 						{ style: hostStyles.meta },
-						[entry.outcomeLabel, entry.cause === undefined ? undefined : entry.cause.label, formatLatency(entry.latencyMs), entry.turn === undefined ? undefined : t("hostLogTurn", { turn: entry.turn })]
+						[entry.outcomeLabel, entry.cause === undefined ? undefined : entry.cause.label, formatLatency(entry.latencyMs), turn === undefined ? undefined : t("hostLogTurn", { turn })]
 							.filter((part) => typeof part === "string" && part !== "")
 							.join(" · "),
 					),
@@ -3361,7 +3746,7 @@ window.__ModuleLoader__.load({
 						: null,
 					h(
 						"div",
-						{ style: hostStyles.actions },
+						{ style: options?.compact === true ? { ...hostStyles.actions, display: "none" } : hostStyles.actions },
 						h(
 							"button",
 							{
@@ -3415,24 +3800,13 @@ window.__ModuleLoader__.load({
 											{ style: hostStyles.turnHead },
 											t("hostLogTurn", { turn: turn.turn }) + (turn.durationMs === undefined ? "" : " · " + formatLatency(turn.durationMs)) + (typeof turn.endReason === "string" ? " · " + turn.endReason : ""),
 										),
-									(() => {
-										const items = [];
-										for (const message of turn.userMessages ?? []) {
-											items.push({ key: "u" + items.length, time: message.time, kind: "user", text: message.text });
-										}
-										for (const entry of turn.approvals ?? []) {
-											items.push({ key: "a" + entry.approvalId, time: entry.askedAt, kind: "approval", entry });
-											if (typeof entry.noteRaw === "string" && entry.noteRaw !== "") {
-												items.push({ key: "n" + entry.approvalId, time: entry.noteAt ?? entry.decidedAt ?? entry.askedAt, kind: "note", text: entry.noteRaw });
-											}
-										}
-										items.sort((left, right) => (left.time ?? 0) - (right.time ?? 0));
-										return items.map((item) => {
+									(() =>
+										turnTimeline(turn).map((item) => {
 											if (item.kind === "approval") return renderCard(item.entry, { turn: turn.turn, showNote: false });
+											if (item.kind === "assistant") return h("div", { key: item.key, style: hostStyles.assistant }, item.text);
 											/* user messages and approval notes read exactly like the transcript */
 											return h("div", { key: item.key, style: hostStyles.userRow }, h("div", { style: hostStyles.userBubble }, item.text));
-										});
-									})(),
+										}))(),
 										turn.finalReply === undefined ? null : h("div", { style: hostStyles.reply }, turn.finalReply.text),
 									),
 								),
@@ -3464,6 +3838,8 @@ window.__ModuleLoader__.load({
 							style: { maxWidth: 360, padding: "4px 6px" },
 							value: sessionId ?? "",
 							"aria-label": t("hostLogSession"),
+							onFocus: loadSessions,
+							onMouseDown: loadSessions,
 							onChange: (event) => {
 								setSessionId(event.target.value);
 								setLog(undefined);
@@ -3527,7 +3903,7 @@ window.__ModuleLoader__.load({
 						.filter((part) => typeof part === "string" && part !== "")
 						.join(" · "),
 				),
-				h("div", { style: hostStyles.scroll }, body),
+				h("div", { style: hostStyles.scroll, ref: scrollRef, onScroll: (event) => { rememberLogPanel({ scrollTop: event.currentTarget.scrollTop }); } }, body),
 				toast === undefined ? null : h("div", { style: hostStyles.toast }, toast),
 				h(
 					"div",
@@ -3547,7 +3923,6 @@ window.__ModuleLoader__.load({
 
 		function apply(ctx) {
 			ctx.effect(() => ctx.locale.register(NS, { zh, en }), "approval-reason-dock: dictionaries");
-			if (typeof document !== "undefined") recordScrollChain("loaded", null);
 			/*
 			 * The right sidebar is the preferred home: one docked tab per session.
 			 * A shell without the sidebar services keeps using the built-in window (no
@@ -3563,9 +3938,9 @@ window.__ModuleLoader__.load({
 							return undefined;
 						}
 					})();
-					const label = translate === undefined ? "审批日志" : translate("hostLogWindowTitle");
+					const label = () => (translate === undefined ? "审批日志" : translate("hostLogWindowTitle"));
 					ctx.effect(
-						() => ctx.sidebarRightTabs.register({ id: LOG_TAB_ID, kind: LOG_TAB_KIND, title: () => label, keepMounted: true }),
+						() => ctx.sidebarRightTabs.register({ id: LOG_TAB_ID, kind: LOG_TAB_KIND, title: label, keepMounted: true }),
 						"approval-reason-dock: log tab type",
 					);
 					ctx.slots.inject("sidebar.right.pane.tab", () =>
@@ -3580,9 +3955,10 @@ window.__ModuleLoader__.load({
 						),
 					);
 					sidebarLogAvailable = true;
-					setLogTabOpener(() => {
+					setLogTabOpener((sessionId) => {
 						try {
 							const binding = (() => {
+								if (typeof sessionId === "string" && sessionId !== "") return sessionId;
 								try {
 									const current = ctx.uiSession === undefined || ctx.uiSession === null ? undefined : ctx.uiSession.current;
 									const snapshot = current !== undefined && current !== null && typeof current.getSnapshot === "function" ? current.getSnapshot() : undefined;
@@ -3593,8 +3969,6 @@ window.__ModuleLoader__.load({
 							})();
 							if (binding !== undefined && typeof ctx.sidebarRight.openTabIn === "function") ctx.sidebarRight.openTabIn(binding, LOG_TAB_KIND);
 							else ctx.sidebarRight.openTab(LOG_TAB_KIND);
-							if (result !== null && typeof result === "object" && typeof result.then === "function") {
-							}
 						} catch (error) {
 							throw error;
 						}

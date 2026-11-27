@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>dsh-approval-reason-dock preview (0.3.0, en)</title>
+<title>dsh-approval-reason-dock preview (0.4.0, en)</title>
 <style>
   :root {
     --bg: #141414; --bg-2: #1e1e1e; --border: #3a3a3a;
@@ -140,9 +140,9 @@
           <span class="switch-label">Approval log</span>
           <span class="checkbox" aria-hidden="true"></span>
         </div>
-        <div class="switch-desc">Records approvals visible to this plugin (time/session/tool/note/outcome) in this browser; view and export as you like.</div>
+        <div class="switch-desc">Records this plugin's approvals (time/session/tool/note/outcome) in this browser.</div>
         <div class="risk">
-          <div>On: approval details (including note text that may contain paths or command details) are stored in this browser's localStorage and never uploaded; exported files are yours to keep.</div>
+          <div>On: approval details (notes may contain paths or commands) stay in this browser's localStorage; never uploaded.</div>
           <div class="risk-off">Off: records nothing (default).</div>
         </div>
 
@@ -179,7 +179,7 @@
         </div>
         <div class="switch-desc">Reads this machine's session logs on demand to recover built-in decisions, tool calls and results, with a session tree, search and HTML export.</div>
         <div class="risk">
-          <div>On: reads this machine's DSH session logs per session (read-only, never written or uploaded); routes reuse DSH browser authentication.</div>
+          <div>On: reads this machine's session logs on demand (read-only, never uploaded); routes reuse DSH browser auth.</div>
           <div class="risk-off">Off: only this plugin's own partial records (default).</div>
         </div>
 
@@ -189,15 +189,15 @@
         </div>
         <div class="switch-desc">Checks npm for a newer version and shows the update command; never installs automatically.</div>
         <div class="risk">
-          <div>On: opening this settings section queries the npm registry for this package's latest version (package name only).</div>
+          <div>On: opening settings asks npm for this package's latest version (name only).</div>
           <div class="risk-off">Off: no network check at all (default).</div>
         </div>
         <div class="inline-row">
           <button class="mini-btn">Check now</button>
-          <span class="status">Up to date (0.3.0).</span>
+          <span class="status">Up to date (0.4.0).</span>
         </div>
 
-        <div class="settings-default">The two 0.2.0 switches and delivered notices default to on; the approval log and update checks default to off. Stored in this browser.</div>
+        <div class="settings-default">0.2.0 switches and delivered notices default on; both logs and update checks default off. Stored in this browser.</div>
       </div>
     </div>
 

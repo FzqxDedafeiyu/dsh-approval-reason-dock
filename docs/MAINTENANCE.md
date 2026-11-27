@@ -1,6 +1,6 @@
 # 交付与维护手册（dsh-approval-reason-dock）
 
-> 版本：0.3.0 · 归档日期：2026-11-17 · 维护者：主人 / DSH 智能体
+> 版本：0.4.0 · 归档日期：2026-11-26 · 维护者：主人 / DSH 智能体
 > 这份文档记录**做了什么、放在哪、怎么改、怎么发、出问题怎么查**，供以后维护直接查阅。
 
 ## 一、项目概览
@@ -8,10 +8,10 @@
 | 项 | 内容 |
 |---|---|
 | 名称 | `dsh-approval-reason-dock` |
-| 定位 | DeepSeek Harness Web 客户端的**新增层**插件：审批卡出现时提供可选的「说明」——拒绝时是理由、允许时是附言；说明先作为 steering 用户消息进入当前对话，再把审批答成 `rejected` / `allowed-once`；允许前还有一次面板内二次确认；0.3.0 起允许说明送达后给出可配置时长的「已送达」提醒（默认开、3 秒），并新增本机审批日志（默认关）与更新检查（默认关）；设置页共六项设置 |
+| 定位 | DeepSeek Harness Web 客户端的**新增层**插件：审批卡出现时提供可选的「说明」——拒绝时是理由、允许时是附言；说明先作为 steering 用户消息进入当前对话，再把审批答成 `rejected` / `allowed-once`；允许前还有一次面板内二次确认；0.3.0 起允许说明送达后给出可配置时长的「已送达」提醒（默认开、3 秒），并新增本机审批日志（默认关）与更新检查（默认关）；0.4.0 起再加「完整审批日志」——右侧栏停靠页 + 只读宿主 GET 路由，读本机会话日志（默认关，设置页共七项设置） |
 | 边界 | **不替换**内置审批卡、**不改**审批协议/审计事件、不动 `app.asar`；插件只负责送说明、**不改变授权范围**；渲染失败时静默隐藏，内置卡照常工作（fail-soft）；拒绝带理由始终可用、不受设置开关影响 |
 | 技术栈 | 纯 JavaScript（无构建链）· `shell.overlay` + `settings.section` + `sidebar.right.pane.tab` 槽 · React · `--dsw-*` 主题 token · zh/en locale · localStorage · 0.4.0 起宿主半（只读 GET 路由）+ `node:zlib` zstd · localStorage（六字段设置 + 本机审批日志） |
-| 兼容 | `engines.dsh: >=0.2.2-rc.1 <0.3.0`；**版本匹配**：DSH `0.2.1-rc.2` ↔ 插件 `0.1.0`（已验证稳定），DSH `0.2.2-rc.1` ↔ 插件 `0.1.1` / `0.1.2`（已验证），DSH `0.2.2` 线 ↔ 插件 `0.2.0`（允许并说明 + 允许二次确认）/ `0.3.0`（+ 送达提醒、本机审批日志、更新检查）；`engines.dsh`、`exports.inject`、`dsh.client.inject` 与宿主半 `index.js` 在 0.3.0 均未改动 |
+| 兼容 | `engines.dsh: >=0.2.2-rc.1 <0.3.0`；**版本匹配**：DSH `0.2.1-rc.2` ↔ 插件 `0.1.0`（已验证稳定），DSH `0.2.2-rc.1` ↔ 插件 `0.1.1` / `0.1.2`（已验证），DSH `0.2.2` 线 ↔ 插件 `0.2.0`（允许并说明 + 允许二次确认）/ `0.3.0`（+ 送达提醒、本机审批日志、更新检查）/ `0.4.0`（+ 右侧栏完整审批日志，只读宿主半）；`engines.dsh` 与 `exports.inject` 未变，`dsh.client.inject` 在 0.4.0 增加 `-ui-workspace` / `-ui-sidebar-right` |
 
 ### 为什么要做
 
@@ -24,13 +24,13 @@ Harness 审批结果只有封闭枚举（`allowed-once / rejected / cancelled / 
 | 产物 | 位置 |
 |---|---|
 | GitHub 仓库 | https://github.com/FzqxDedafeiyu/dsh-approval-reason-dock （公开，MIT） |
-| npm 包 | https://www.npmjs.com/package/dsh-approval-reason-dock （当前已发布 `0.2.0`，dist-tag `latest`；0.3.0 发布后更新此格与下格） |
-| GitHub Release | https://github.com/FzqxDedafeiyu/dsh-approval-reason-dock/releases/tag/v0.2.0 （0.3.0 发布后补 `v0.3.0`） |
+| npm 包 | https://www.npmjs.com/package/dsh-approval-reason-dock （当前已发布 `0.3.0`，dist-tag `latest`；0.4.0 发布后更新此格与下格） |
+| GitHub Release | https://github.com/FzqxDedafeiyu/dsh-approval-reason-dock/releases/tag/v0.3.0 （0.4.0 发布后补 `v0.4.0`） |
 | 仓库工作副本 | `<repo working copy>` |
 | 本机已安装插件 | `$DSH_HOME/plugins/<plugin-dir>`（profile 通过 bundle 机制引用） |
 | 本机旧版备份 | `<plugin-dir>.bak-<timestamp>`（旧 DOM 实现） |
 | 分析与原型产物 | `<analysis dir>`（app.asar 解析脚本、原型、截图等） |
-| 预览图 | 仓库 `docs/preview.png`（英文，默认/npm 用）+ `docs/preview-zh.png`（中文），源文件 `preview.html` / `preview-zh.html`；0.3.0 样张源文件展示「送达提醒（steer + queue 降级）」「六项设置 + 时长输入」「审批日志查看区（过滤/导出/清空）」「更新状态行」；PNG 需用真实 Chrome headless 重渲后替换 |
+| 预览图 | 仓库 `docs/preview.png`（英文，默认/npm 用）+ `docs/preview-zh.png`（中文），源文件 `preview.html` / `preview-zh.html`；0.4.0 样张展示「七项设置 + 时长输入」「送达提醒（steer + queue 降级）」「右侧栏完整审批日志（会话树 / 搜索 / 导出）」「更新状态行」，底部标注快捷键（Enter 换行、Ctrl+Y 允许、Ctrl+Enter 拒绝）；PNG 需用真实 Chrome headless 重渲后替换（沙箱内 Chrome 起不来，渲染要一次性 `danger-full-access`） |
 
 ## 三、仓库结构
 
@@ -68,7 +68,7 @@ test/harness.mjs        # 沙箱测试（manifest/打包/逻辑/SSR 渲染/槽�
 | 视图状态机 | 0.2.0 起 `view: "input" \| "confirm-allow"` + `submittingRef`（同步防重）：点允许只 `setView("confirm-allow")`（**不发 prompt、不 answer、不清草稿**）；确认视图含 `confirmTitle` / `confirmBody` / `partialAgreementHint`（warn 色）/ 非空草稿时 `confirmNote` 预览 / `confirmAllow`（warn 底深字）+ `cancel`（ghost）；取消回 input 且保留草稿，重复点击只提交一次；0.3.0 另增内存队列 `delivered: [{id, mode}]` 与 `deliveredTimer`（见「送达提醒队列」行），浮层改为单个 fixed 列（审批卡 → 结果提示 → 送达通知） |
 | 按钮文案 | 随草稿切换：空输入 `allowPlain` / `rejectPlain`（原生、不发消息）；非空 `allowWithNote` / `rejectWithNote`；旧键 `send` / `plain` 已删除 |
 | 失败阻塞 | 说明投递 `mode === "failed"` → 不 answer、回 input 视图、保留草稿、`notice = deliveryFailed(error)`；审批已被别处处理（answered false 且无 failed delivery）→ `notice=null` 并清草稿 |
-| 键盘 | input 视图：textarea `Enter`（无 Shift）= 拒绝并说明（安全方向）；confirm 视图：`globalThis.addEventListener` 捕获 `Escape` = 取消（preventDefault），`Enter` = preventDefault 且不动作；view 变化时清理监听，存在性守卫 |
+| 键盘 | input 视图（0.4.0 起）：`Enter`（无修饰键）= 换行——**不会**作答；`Ctrl+Enter` = 拒绝并说明；`Ctrl+Y` = 允许（开启二次确认时先开确认视图）；`event.repeat` 与 IME 组词（`isComposing` / `keyCode 229`）一律忽略。confirm 视图：`Enter` = 确认允许、`Esc` = 取消并回 input（光标回末尾）；全局 `keydown` 在 view 变化时清理监听，存在性守卫 |
 | 说明到达时机（真机） | 说明消息先于审批结果写入事件流（`prompt` seq < `answer` seq），但模型侧在**本步骤工具结果之后**才读到（steering 语义）：说明不阻止本次已批准调用，用于约束后续步骤 |
 | 草稿 | `draftsByKey: Map<approvalKey, text>`：多会话/多审批切换保留各自文本；作答成功后清草稿 + `rememberDraft("")`；浮层是否继续显示由送达提醒决定（开启时通知队列保留到计时结束，关闭时立即收起） |
 | 文案 | `ctx.locale.register("approval-reason-dock", { zh, en })` + 槽 `locale: NS` 提供的 `t` 席位 |
@@ -76,12 +76,12 @@ test/harness.mjs        # 沙箱测试（manifest/打包/逻辑/SSR 渲染/槽�
 | 生命周期 | 全部注册在 `ctx.effect` 内并返回清理；React 组件内状态随卸载清理 |
 | 测试钩子 | `exports.__internals` 暴露纯逻辑与各 store（供 harness 使用）。0.1/0.2 既有：normalizeReason / errorText / deliverReason / firstApproval / approvalFromStatus / rejectApproval / answerApproval / allowApproval / sessionTitleOf / recallDraft / rememberDraft / SETTINGS_KEY / DEFAULT_SETTINGS / getSettings / updateSettings / subscribe / readStoredSettings / syncSettingsFromStorage / handleStorageEvent / SettingsSection / settingsNavLabel / ApprovalReasonDock / zh / en。0.3.0 新增：normalizeNoticeMs / NOTICE_MAX / NOTICE_WARN_ICON / pushNotice / noticeTextKey / deliveredNoticeBlock；LOG_KEY / LOG_SCHEMA_VERSION / LOG_MAX_TOTAL / LOG_MAX_PER_SESSION / LOG_MAX_TEXT / readStoredLog / getLogEntries / subscribeLog / recordLogAsked / recordLogDecided / recordLogSessionTitle / clearLog / handleLogStorageEvent / filterLogEntries / formatLogExport / formatLogTime；PLUGIN_VERSION / UPDATE_REGISTRY_URL / UPDATE_COMMAND / UPDATE_AUTO_INTERVAL_MS / parseSemver / compareSemver / semverGt / checkForUpdate / runUpdateCheck / getCachedUpdate；truncateText |
 | 设置区注册 | `ctx.slots.inject("settings.section", () => ctx.slots.register({ name:"settings.section", id: NS, order: 60, label: () => <本地化 settingsNav>, locale: NS, inject: () => ({}) }, SettingsSection))`；`label` 用 `ctx.locale.bind(NS)`（bind 不存在时回落 key 名） |
-| 设置存储 | localStorage key 不变 `dsh-approval-reason-dock:settings`；0.4.0 起值含七个字段：`{"allowNote":true,"confirmAllow":true,"allowNotice":true,"allowNoticeMs":3000,"approvalLog":false,"updateCheck":false}`（0.2.0 两项与送达提醒默认开，日志与更新检查默认关）。`allowNoticeMs` 存 ms，读取/写入都过 `normalizeNoticeMs(value)`：非 number / 非有限数 → 3000；否则 `Math.round(ms/1000)` 后夹取 [1,10] 再乘 1000（如 `20000→10000`、`500→1000`、`2500→3000`、`"3000"→3000`）。旧 0.2.0 存储缺字段逐字段回落默认、已有选择保留；非法 JSON / 非对象 → 全默认，额外字段忽略。模块内 store：`getSettings()` / `updateSettings(patch)` / `subscribe(listener)`，更新即写 localStorage 并通知订阅者；写入失败（隐私模式等）只影响持久化、内存值仍生效。`storage` 事件按六字段比较同步其它窗口 |
+| 设置存储 | localStorage key 不变 `dsh-approval-reason-dock:settings`；0.4.0 起值含七个字段：`{"allowNote":true,"confirmAllow":true,"allowNotice":true,"allowNoticeMs":3000,"approvalLog":false,"updateCheck":false,"hostLog":false}`（0.2.0 两项与送达提醒默认开，日志、更新检查与完整审批日志默认关）。`allowNoticeMs` 存 ms，读取/写入都过 `normalizeNoticeMs(value)`：非 number / 非有限数 → 3000；否则 `Math.round(ms/1000)` 后夹取 [1,10] 再乘 1000（如 `20000→10000`、`500→1000`、`2500→3000`、`"3000"→3000`）。旧 0.2.0 存储缺字段逐字段回落默认、已有选择保留；非法 JSON / 非对象 → 全默认，额外字段忽略。模块内 store：`getSettings()` / `updateSettings(patch)` / `subscribe(listener)`，更新即写 localStorage 并通知订阅者；写入失败（隐私模式等）只影响持久化、内存值仍生效。`storage` 事件按六字段比较同步其它窗口 |
 | 设置 UI | `SettingsSection`：标题 settingsTitle + 说明 settingsIntro；七项控件——0.2.0 两个开关、完整审批日志开关（hostLog，默认关）、送达提醒开关 + 时长数字输入（`type=number`，1–10，`disabled` 随提醒开关联动）、审批日志开关、更新检查开关；每项含 label、desc、原生 checkbox + 风险块（RiskOn / RiskOff 两行同时展示）；`approvalLog` 开启时渲染日志查看器（计数、四个过滤按钮、最新在前最多 50 条、导出/清空、logHint），`updateCheck` 开启时渲染「立即检查」+ 状态行（关闭时显示 updateDisabledHint）；底部 settingsDefaultNote；checkbox 用 `accentColor: var(--dsw-alias-state-warn-primary, #e0a45e)`，aria-label 用 `settingsToggleAria`；宽度自适应设置页 |
 | 行为矩阵 | 设 `allowNote` / `confirmAllow`（默认 true/true）：允许按钮文案 `allowNote && 草稿非空` → `allowWithNote`，否则 `allowPlain`；点允许时 `confirmAllow === true` → 进确认视图（确认后 `submit("allowed-once", allowNote && 草稿非空)`），`false` → 直接 `submit`（无确认视图）；确认视图里的说明预览仅当 `allowNote && 草稿非空`，`allowNote === false` 时显示 `allowNoteDisabledHint`（warn 色）；拒绝按钮/拒绝流程/空输入原生行为完全不受开关影响；`view === "confirm-allow"` 时若 `confirmAllow` 被关闭，effect 自动回 `input`；浮层订阅 settings store，设置变更后下一次渲染生效 |
 | 送达提醒队列 | 触发条件：`allowNotice === true`、本次是允许（`allowed-once`）、确实投递了说明（`delivery.mode` 为 `steer` 或 `queue`）且 `answer` 成功；无说明允许、拒绝、投递失败都不入队。内存 state `delivered: [{id, mode}]`（组件卸载不持久化）；每次入队 `pushNotice` 取 `slice(-2)`（最多 2 条，超出丢最旧），并清除旧 timer 后 `setTimeout(clear, allowNoticeMs)` 从本次入队时刻重新计时。不清空队列的时机：新审批卡出现、会话切换、审批 key 变化、重渲染；只有三种清空：定时器到期、`allowNotice` 关闭、组件卸载（清理用不显示）。`allowNoticeMs` 变化且队列非空时按新时长从当前时刻重新计时。渲染在浮层列（审批卡/结果提示之后）下方，steer 用 ok 色 `--dsw-alias-state-success-primary`，queue 用 warn 色 `--dsw-alias-state-warn-label` + 文本前缀 `⚠️ `，`role="status"` |
 | 审批日志 | 存储 key `dsh-approval-reason-dock:log:v1`，值 `{"schema":1,"entries":[...]}`；条目 schema v1：`v` / `id`（日志条目 id = 审批 key + 挂载实例后缀；DSH 重启后审批 key 从 1 重数，靠后缀避免跨重启合并）/ `sessionId` / `sessionTitle?` / `toolName` / `reason?` / `note?` / `noteMode?` / `askedAt` / `decidedAt?` / `latencyMs?` / `outcome`（`allowed-once` / `rejected` / `unknown`）/ `via`（`panel` / `unknown`）/ `source: "client-overlay"` / `fidelity: "partial"`。上限总量 **200**、每会话 **100**，FIFO 丢最旧；主键 `id` 重复写入合并而非新增；文本字段（reason/note）截断 **500**、sessionTitle 200。写入时机（`approvalLog` 开启时）：首次看到可作答审批 → `recordLogAsked`（outcome 先 unknown）；插件成功作答（允许/拒绝）→ `recordLogDecided(outcome, via:"panel", note, noteMode, decidedAt, latencyMs)`；同一会话内审批消失但插件未作答（内置卡/外部处理）→ `recordLogDecided(unknown, via:"unknown")`，已 decided 的条目**不覆盖**（唯一例外：`unknown`+`via:unknown` 的条目可被后到的 `panel` 决策升级，用于消除「宿主在 `await answer()` 内同步推送审批状态」导致的竞态；插件作答期间 lost 检测会跳过正在作答的审批 key）；会话切换导致的「当前没有审批」与组件卸载都不记（保留未决）；拿到 sessionTitle 时补写空字段。设置页查看器最多显示 50 条，时间用 `formatLogTime` 本地 `YYYY-MM-DD HH:MM`；导出 `formatLogExport` → `{"schema":1,"exportedAt":ms,"entries":[...]}`（Blob 下载，失败显示 logExportFailed）；`clearLog` 只清本机。**只写本机 localStorage、不上传**，不含工具参数全文 |
-| 更新检查 | `PLUGIN_VERSION = "0.3.0"`（harness 断言与 package.json 一致）；`UPDATE_REGISTRY_URL = "https://registry.npmjs.org/dsh-approval-reason-dock/latest"`；`UPDATE_COMMAND = "dsh plugin --profile web add dsh-approval-reason-dock@latest"`；自动检查最短间隔 `UPDATE_AUTO_INTERVAL_MS = 3600000`（模块内存缓存，F5 重置可接受）。`checkForUpdate(currentVersion, {fetchImpl, url})`：fetchImpl 缺省 `globalThis.fetch`（不可用 → failed）；GET registry（`cache:"no-store"`，有 `AbortSignal.timeout` 时 5s 超时）；非 ok / 非 JSON / 无 `version` → `failed`；`semverGt(latest, current)` → `available`（带 command），否则 `latest`。`parseSemver` 支持 `X.Y.Z` 与 `X.Y.Z-pre`，不可解析返回 undefined；pre 规则：有 pre < 无 pre，数字段 < 字母段、逐段比较、前缀短者小。设置页：开关开启时打开设置页，若缓存超过 1 小时自动检查一次（**失败静默**）；「立即检查」总是重新查询，失败显示 updateFailed。**不自动安装、不写文件、不重启**；日志不记更新 |
+| 更新检查 | `PLUGIN_VERSION = "0.4.0"`（harness 断言与 package.json 一致）；`UPDATE_REGISTRY_URL = "https://registry.npmjs.org/dsh-approval-reason-dock/latest"`；`UPDATE_COMMAND = "dsh plugin --profile web add dsh-approval-reason-dock@latest"`；自动检查最短间隔 `UPDATE_AUTO_INTERVAL_MS = 3600000`（模块内存缓存，F5 重置可接受）。`checkForUpdate(currentVersion, {fetchImpl, url})`：fetchImpl 缺省 `globalThis.fetch`（不可用 → failed）；GET registry（`cache:"no-store"`，有 `AbortSignal.timeout` 时 5s 超时）；非 ok / 非 JSON / 无 `version` → `failed`；`semverGt(latest, current)` → `available`（带 command），否则 `latest`。`parseSemver` 支持 `X.Y.Z` 与 `X.Y.Z-pre`，不可解析返回 undefined；pre 规则：有 pre < 无 pre，数字段 < 字母段、逐段比较、前缀短者小。设置页：开关开启时打开设置页，若缓存超过 1 小时自动检查一次（**失败静默**）；「立即检查」总是重新查询，失败显示 updateFailed。**不自动安装、不写文件、不重启**；日志不记更新 |
 
 ### 宿主半（index.js，0.4.0 起）
 
@@ -131,7 +131,7 @@ cd <repo working copy>
 npm install
 
 # 跑沙箱测试（不接触运行中的 DSH）
-npm test                 # = node test/harness.mjs，当前 604/604
+npm test                 # = node test/harness.mjs，当前 605/605
 
 # 校验发布文件清单
 npm run pack:check       # = npm pack --dry-run
@@ -139,6 +139,7 @@ npm run pack:check       # = npm pack --dry-run
 
 - 0.2.0 起组件交互测试渲染用 `react-test-renderer@^18.3.1`（devDependency）；安装时如遇 `EPERM`，把 npm 缓存指到工作区临时目录：`cmd /c npm.cmd install --save-dev react-test-renderer@^18.3.1 --cache <workspace-temp>\npm-cache --no-audit --no-fund`。
 - 0.3.0 的 460 项检查在 0.2.0 的 309 项基础上增加约 148 项：六字段默认值与旧存储迁移、ms 夹取、送达通知队列（上限 2 / 文案键 / 渲染 / 真实 timer 自动消失 / 新卡与切会话不丢 / 失败不入队）、审批日志（默认关 / asked→decided 合并 / unknown 不覆盖 + panel 决策可升级竞态 unknown / lost 检测跳过作答中的 key / 200 与 100 上限 / 导出 / 过滤 / 清空 / 损坏存储）、更新检查（semver 含 pre / stub fetch 的 available、latest、failed、http 错误 / `PLUGIN_VERSION` 与 package.json 一致）、设置区六行控件与联动。
+- 0.4.0 的 **605** 项检查在 0.3.0 的 460 项基础上增加 144 项：七字段设置与 `hostLog` 迁移、输入修复（组词回车不误答、跨会话草稿、Enter 换行 / Ctrl+Y 允许 / Ctrl+Enter 拒绝、确认视图 Enter/Esc、`repeat` 忽略、取消后焦点与光标回到末尾）、审批留言按时间排序与会话气泡、切回会话恢复定位（`recentJumps` 30 分钟）、右侧栏停靠页与会话清单（只列有审批、标题来自首帧）、以及 58 项宿主半检查（zstd fixture、分页、坏帧、非 v4 降级、路径穿越、鉴权、mtime 缓存）。
 
 - 本机 `git` 是 **MinGit 便携版**：`%LOCALAPPDATA%\Microsoft\WinGet\Packages\Git.MinGit\cmd\git.exe`（未永久加入已运行进程的 PATH，命令里可临时前置）。
 - 本机 npm：`npm.cmd`（PowerShell 直接 `npm` 可能被执行策略拦 `npm.ps1`，用 `npm.cmd` 或 `cmd /c`）。
@@ -263,7 +264,7 @@ $git = '%LOCALAPPDATA%\Microsoft\WinGet\Packages\Git.MinGit\cmd\git.exe'
 | 2026-11-10 | 0.1.2 | docs/市场素材同步版（无运行时代码变更）：tag 与 main 对齐、收录徽章、0.2.1 显式回退安装命令、中英文预览图与 screenshots.json 进入 tag；probe/scripts 移出发布分支 |
 | 2026-11-12 | 0.2.0 | 允许并说明（outcome `allowed-once`，前缀 `（审批同意说明）`，prompt 先于 answer）、允许前二次确认视图（风险说明 / 部分同意提示 / 取消 / Esc / Enter 不直接放行 / 防重复）、按钮文案随草稿切换、说明投递失败阻塞本次决定、说明上限 500、设置页控制面板（`settings.section` 两个开关、localStorage 持久化、行为矩阵，默认都开启；控制面板真机验证通过：设置节与两行风险提示可见、关闭二次确认直接放行、关闭带话不发说明、恢复开启后确认视图正常、刷新后设置保留）；harness 309/309；DSH 0.2.2 真机六轮验证通过（允许并说明+取消/Esc/切会话、原生拒绝、拒绝并说明、原生允许、折叠+双会话同时挂审批、失败路径临时故障构建），会话事件日志核对 `asked→说明→decided→tool/result` 顺序与 outcome 均正确；README / CHANGELOG / locale / MAINTENANCE / ALLOW-WITH-NOTE / 预览图同步 |
 | 2026-11-17 | 0.3.0 | 允许说明送达提醒（`allowNotice` 默认开、`allowNoticeMs` 默认 3000ms 并夹取 1–10 秒、最多 2 条内存队列、最后一条重新计时、新卡/切会话不丢、queue 降级 warn 色 + ⚠️、只影响允许侧）、文案修正（steer 提示「下一步模型可见」、输入提示不再写「立即进入当前对话」）、审批日志基础版（`approvalLog` 默认关、key `dsh-approval-reason-dock:log:v1` schema v1、总量 200 / 每会话 100 上限、查看/过滤/导出/清空、内置卡决定记「结果未知」、只本机不上传）、更新检查（`updateCheck` 默认关、只查 npm registry 的包名与版本号、semver 比较、只提示更新命令不安装、缓存 1 小时、失败静默）、设置六字段与 0.2.0 旧存储迁移；harness 460/460；`engines.dsh` / `exports.inject` / `dsh.client.inject` / `index.js` 不变；README / CHANGELOG / MAINTENANCE / ALLOW-WITH-NOTE / locale / 预览图源文件同步；**真机验证通过（2026-11-17，DSH 0.2.2）**，含两个真机修复（日志竞态 `e27ab30`、跨重启日志 id `92892f1`） |
-| 2026-11-26 | 0.4.0 | 右侧栏「审批日志」停靠页（`sidebarRightTabs` 类型 + `openTabIn`，失败退回独立窗口）；只读宿主半（`/sessions` `/log` `/tree` `/detail` `/stat`，复用 `connection.requestRejection` 鉴权、不写盘不扫描、字段截断 500、按 mtime 缓存 8 个会话）；会话树/清单/搜索/详情/定位（callId 优先、尽力而为）/复制搜索片段/导出 HTML+JSON；会话列表只列有审批的会话（跳过 `mnemon-*`）；键盘规则改为 Enter 换行、Ctrl+Y 允许、Ctrl+Enter 拒绝、确认框 Enter/Esc、组词与按住按键忽略、取消后焦点回说明框并置于末尾；修复组词回车误拒绝与跨会话草稿被清；harness 604/604（含宿主 58 项，Node 20 跳过）；`engines.dsh` 不变 |
+| 2026-11-26 | 0.4.0 | 右侧栏「审批日志」停靠页（`sidebarRightTabs` 类型 + `openTabIn`，失败退回独立窗口）；只读宿主半（`/sessions` `/log` `/tree` `/detail` `/stat`，复用 `connection.requestRejection` 鉴权、不写盘不扫描、字段截断 500、按 mtime 缓存 8 个会话）；会话树/清单/搜索/详情/定位（callId 优先、尽力而为）/复制搜索片段/导出 HTML+JSON；会话列表只列有审批的会话（跳过 `mnemon-*`）；键盘规则改为 Enter 换行、Ctrl+Y 允许、Ctrl+Enter 拒绝、确认框 Enter/Esc、组词与按住按键忽略、取消后焦点回说明框并置于末尾；修复组词回车误拒绝与跨会话草稿被清；harness 605/605（含宿主 58 项，Node 20 跳过）；`engines.dsh` 不变 |
 
 ## 十一、参考
 

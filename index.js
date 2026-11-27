@@ -835,6 +835,9 @@ export function apply(ctx) {
                 endReason: turn.endReason,
                 durationMs: turn.durationMs,
                 userMessages: turn.userMessages,
+                // Mid-turn assistant text between tool calls is what the transcript
+                // shows between "ran a command" cards; the tree view needs it too.
+                assistantTexts: turn.assistantTexts.map((item) => ({ time: item.time, text: clip(item.text, MAX_REPLY_TEXT) })),
                 finalReply: turn.finalReply,
                 process: turn.process,
                 approvals: turn.approvals.map(projectTreeNode),

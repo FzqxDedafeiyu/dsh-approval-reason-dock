@@ -12,8 +12,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   adds a read-only host half and an "Approval log" tab docked in the right sidebar:
   a session tree (turn → user message → approval node → final reply), a searchable
   and filterable approval list, expanded details (raw reason, command, full result),
-  "open in session" (best effort), "copy search snippet", and single-file HTML /
+  "switch to session" (bounded, best effort), "copy search snippet", and single-file HTML /
   JSON export. The session picker lists only sessions that contain approvals.
+  The session tree also shows mid-turn assistant text between tool cards, and each
+  row of the local *Approval log* in Settings opens a small details dialog (time,
+  tool, outcome, source, latency, session, reason and the note) with a copy button.
 - **Read-only host routes.** `index.js` registers five same-origin GET routes
   (`/sessions`, `/log`, `/tree`, `/detail`, `/stat`) that decode this machine's
   `session.v4.jsonl.zstd` on demand. Nothing is written, watched, or scanned in the
@@ -33,7 +36,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Enter while an IME is composing no longer rejects the approval.
 - An answer that lands after a session switch no longer clears the other session's
   draft or reverts its buttons.
-- Harness: 460 → **604 checks** (58 host-side; Node 20 without zstd skips that group).
+- Harness: 460 → **605 checks** (58 host-side; Node 20 without zstd skips that group).
 
 ## [0.3.0] - 2026-11-17
 

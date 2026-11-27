@@ -228,6 +228,7 @@ export async function runHostChecks({ check, equal }) {
     equal("tree route returns both turns", tree.body.turns.length, 2);
     equal("tree nodes carry the approval outcome", tree.body.turns[0].approvals[0].outcome, "allowed-once");
     equal("tree route reports no auto turns", tree.body.autoTurns.length, 0);
+    equal("tree turns carry mid-turn assistant text", Array.isArray(tree.body.turns[0].assistantTexts), true);
 
     const detail = call(routes, "/dsh-approval-reason-dock/detail", "?sessionId=session-test&approvalId=ap_1");
     equal("detail route returns the full reason", detail.body.entry.reason, "escalate sandbox to danger-full-access: 需要写工作区外");
