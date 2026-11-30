@@ -16,7 +16,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   JSON export. The session picker lists only sessions that contain approvals.
   The session tree also shows mid-turn assistant text between tool cards, and each
   row of the local *Approval log* in Settings opens a small details dialog (time,
-  tool, outcome, source, latency, session, reason and the note) with a copy button.
+  tool, outcome, source, latency, session, reason and the note) with a copy button,
+  plus the surrounding turn (one turn either side) when the complete log is enabled.
 - **Read-only host routes.** `index.js` registers five same-origin GET routes
   (`/sessions`, `/log`, `/tree`, `/detail`, `/stat`) that decode this machine's
   `session.v4.jsonl.zstd` on demand. Nothing is written, watched, or scanned in the

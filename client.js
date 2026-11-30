@@ -132,8 +132,14 @@ window.__ModuleLoader__.load({
 			logDetailOutcome: "结果",
 			logDetailVia: "来源",
 			logDetailSession: "会话",
-			logDetailReason: "拒绝原因",
+			logDetailReason: "原因",
 			logDetailNote: "我的说明",
+			logDetailJump: "在侧栏日志中定位",
+			logDetailContextHere: "这一条",
+			logDetailContext: "这一轮的上下文（前后各一轮）",
+			logDetailContextOff: "「完整审批日志」默认关闭；开启后这里会显示这一轮的前后各一轮。",
+			logDetailContextLoading: "正在读取会话树…",
+			logDetailContextMissing: "没能定位到这一轮的上下文（可能不在最近若干轮里）。",
 			// 0.4.0 complete approval log (host half, read-only)
 			hostLogLabel: "完整审批日志（只读宿主会话）",
 			hostLogDesc: "按需读取本机会话日志，补全内置卡的决定、工具调用与执行结果；带会话树、搜索和 HTML 导出。",
@@ -295,6 +301,12 @@ window.__ModuleLoader__.load({
 			logDetailSession: "Session",
 			logDetailReason: "Reason",
 			logDetailNote: "My note",
+			logDetailJump: "Locate in the log tab",
+			logDetailContextHere: "this record",
+			logDetailContext: "Context around this turn (one turn either side)",
+			logDetailContextOff: "The complete approval log is off by default; enable it to show the surrounding turns here.",
+			logDetailContextLoading: "Reading the session tree…",
+			logDetailContextMissing: "Could not locate this turn's context (it may be older than the loaded tree).",
 			// 0.4.0 complete approval log (host half, read-only)
 			hostLogLabel: "Complete approval log (read-only session records)",
 			hostLogDesc: "Reads this machine's session logs on demand to recover built-in decisions, tool calls and results, with a session tree, search and HTML export.",
@@ -926,6 +938,9 @@ window.__ModuleLoader__.load({
 				sessionId: input.sessionId,
 				sessionTitle: truncateText(input.sessionTitle, 200),
 				toolName: typeof input.toolName === "string" ? input.toolName : "",
+				// Kept so the settings dialog can find this approval's turn in the
+				// session tree the host half decodes.
+				callId: typeof input.callId === "string" && input.callId !== "" ? input.callId : undefined,
 				reason: truncateText(input.reason, LOG_MAX_TEXT),
 				askedAt: typeof input.askedAt === "number" ? input.askedAt : Date.now(),
 				outcome: "unknown",
@@ -1356,7 +1371,7 @@ window.__ModuleLoader__.load({
 			padding: 24,
 		};
 		const logDialogStyle = {
-			width: "min(460px, 92vw)",
+			width: "min(560px, 94vw)",
 			maxHeight: "80vh",
 			overflowY: "auto",
 			boxSizing: "border-box",
@@ -1562,6 +1577,7 @@ window.__ModuleLoader__.load({
 					id: logId,
 					sessionId: approval.sessionId,
 					toolName: typeof pending.toolName === "string" ? pending.toolName : "",
+					callId: typeof pending.callId === "string" ? pending.callId : undefined,
 					reason,
 					sessionTitle,
 				});
@@ -1996,6 +2012,74 @@ window.__ModuleLoader__.load({
 			/** Local-log row whose details are open in the small dialog. */
 			const [logDetail, setLogDetail] = React.useState(undefined);
 			const [logDetailCopied, setLogDetailCopied] = React.useState(false);
+			/** Turn window around the open record, fetched from the host half. */
+			const [logContext, setLogContext] = React.useState(undefined);
+			const contextTargetRef = React.useRef(null);
+			React.useEffect(() => {
+				if (logContext === undefined || logContext === null || typeof logContext.centre !== "number") return undefined;
+				// The block holds one turn either side; open on this turn, not the previous one.
+				const timer = globalThis.setTimeout(() => {
+					try {
+						const node = contextTargetRef.current;
+						if (node !== null && node !== undefined && typeof node.scrollIntoView === "function") node.scrollIntoView({ block: "start" });
+					} catch {
+						/* positioning is best effort */
+					}
+				}, 60);
+				return () => globalThis.clearTimeout(timer);
+			}, [logContext]);
+			const logContextToken = React.useRef(0);
+			const openLogDetail = React.useCallback(
+				async (entry) => {
+					setLogDetail(entry);
+					setLogContext(undefined);
+					if (settings.hostLog !== true || entry === undefined || typeof entry.sessionId !== "string") return;
+					const token = logContextToken.current + 1;
+					logContextToken.current = token;
+					const result = await fetchHostJson("tree", { sessionId: entry.sessionId, turnLimit: HOST_TREE_TURN_LIMIT });
+					if (token !== logContextToken.current) return;
+					if (result.ok !== true || result.body === undefined) {
+						setLogContext({ entryId: entry.id, turns: [], centre: undefined });
+						return;
+					}
+					const turns = Array.isArray(result.body.turns) ? result.body.turns : [];
+					let centre;
+					let node;
+					if (typeof entry.callId === "string" && entry.callId !== "") {
+						for (const turn of turns) {
+							const hit = (turn.approvals ?? []).find((item) => item.callId === entry.callId);
+							if (hit === undefined) continue;
+							centre = turn.turn;
+							node = hit;
+							break;
+						}
+					}
+					if (centre === undefined) {
+						let bestGap = Number.POSITIVE_INFINITY;
+						for (const turn of turns) {
+							for (const item of turn.approvals ?? []) {
+								const gap = Math.abs((item.askedAt ?? 0) - (entry.askedAt ?? 0));
+								if (gap >= bestGap) continue;
+								bestGap = gap;
+								centre = turn.turn;
+								node = item;
+							}
+						}
+					}
+					// Opening the record also takes the log panel to it, so the button is
+					// only a way to get back there after scrolling away.
+					if (typeof centre === "number") {
+						requestLogFocus({ sessionId: entry.sessionId, callId: entry.callId, askedAt: entry.askedAt });
+						try {
+							if (typeof logTabOpener === "function") logTabOpener(entry.sessionId);
+						} catch {
+							/* the dialog still works without the jump */
+						}
+					}
+					setLogContext({ entryId: entry.id, turns, centre, node });
+				},
+				[settings.hostLog],
+			);
 			React.useEffect(() => {
 				if (logDetail === undefined) return undefined;
 				setLogDetailCopied(false);
@@ -2120,7 +2204,7 @@ window.__ModuleLoader__.load({
 							),
 							shown.length === 0
 								? h("div", { style: settingsStatusStyle }, t("logEmpty"))
-								: h("div", { style: logListStyle }, shown.map((entry) => logEntryRow(t, entry, { onOpen: setLogDetail }))),
+								: h("div", { style: logListStyle }, shown.map((entry) => logEntryRow(t, entry, { onOpen: openLogDetail }))),
 							exportFailed ? h("div", { style: settingsRiskOffStyle }, t("logExportFailed")) : null,
 							h(
 								"div",
@@ -2167,11 +2251,33 @@ window.__ModuleLoader__.load({
 			const outcomeLabelOf = (entry) =>
 				entry.outcome === "allowed-once" ? t("logOutcomeAllowed") : entry.outcome === "rejected" ? t("logOutcomeRejected") : typeof entry.decidedAt === "number" ? t("logOutcomeUnknown") : t("logOutcomePending");
 
+			/**
+			 * The local log only sees decisions the panel took; when the built-in card
+			 * answered, the host tree knows the real outcome — prefer it over "unknown".
+			 */
+			const resolvedOutcome = (entry) => {
+				if (entry.outcome === "allowed-once" || entry.outcome === "rejected") return outcomeLabelOf(entry);
+				const node = logContext !== undefined && logContext !== null && logContext.entryId === entry.id ? logContext.node : undefined;
+				if (node !== undefined && node !== null && typeof node.outcomeLabel === "string" && node.outcomeLabel !== "") return node.outcomeLabel;
+				return outcomeLabelOf(entry);
+			};
+
+			const contextNodeOf = (entry) =>
+				logContext !== undefined && logContext !== null && logContext.entryId === entry.id ? logContext.node : undefined;
+
+			/** The host tree knows who answered when the local log only saw "outside". */
+			const resolvedVia = (entry) => {
+				if (entry.via === "panel") return t("logViaPanel");
+				const node = contextNodeOf(entry);
+				if (node !== undefined && node !== null) return t("hostLogBadgeFull");
+				return t("logViaUnknown");
+			};
+
 			const copyDetail = async (entry) => {
 				const text = [
 					t("logDetailTime") + ": " + formatLogTime(entry.askedAt),
 					t("logDetailTool") + ": " + (entry.toolName === "" ? "?" : entry.toolName),
-					t("logDetailOutcome") + ": " + outcomeLabelOf(entry),
+					t("logDetailOutcome") + ": " + resolvedOutcome(entry),
 					t("logDetailSession") + ": " + (entry.sessionTitle ?? shortSessionId(entry.sessionId)),
 					typeof entry.latencyMs === "number" ? t("logDetailLatency") + ": " + formatLatency(entry.latencyMs) : undefined,
 					entry.reason === undefined ? undefined : t("logDetailReason") + ": " + entry.reason,
@@ -2187,6 +2293,53 @@ window.__ModuleLoader__.load({
 				} catch {
 					/* the dialog stays readable without the clipboard */
 				}
+			};
+
+			const contextTurnNumbers = (() => {
+				if (logDetail === undefined || logContext === undefined || logContext.entryId !== logDetail.id) return [];
+				if (typeof logContext.centre !== "number") return [];
+				return logContext.turns.filter((turn) => Math.abs(turn.turn - logContext.centre) <= 1);
+			})();
+
+			const contextBlock =
+				settings.hostLog !== true
+					? h("div", { style: { ...logSubStyle, marginTop: 10 } }, t("logDetailContextOff"))
+					: logDetail === undefined || logContext === undefined || logContext.entryId !== logDetail.id
+						? h("div", { style: { ...logSubStyle, marginTop: 10 } }, t("logDetailContextLoading"))
+						: contextTurnNumbers.length === 0
+							? h("div", { style: { ...logSubStyle, marginTop: 10 } }, t("logDetailContextMissing"))
+							: h(
+									"div",
+									{ style: { marginTop: 10, maxHeight: 320, overflowY: "auto" } },
+									h("div", { style: { ...logMetaStyle, marginBottom: 4 } }, t("logDetailContext")),
+									contextTurnNumbers.map((turn) => {
+										const target = logContext !== undefined && logContext !== null && logContext.entryId === logDetail.id && turn.turn === logContext.centre;
+										return h(
+											"section",
+											{
+												key: turn.turn,
+												ref: target ? contextTargetRef : undefined,
+												style: target ? { ...hostStyles.turn, borderColor: "var(--dsw-alias-state-warn-primary, #e0a45e)" } : hostStyles.turn,
+											},
+											h("div", { style: hostStyles.turnHead }, t("hostLogTurn", { turn: turn.turn }) + (turn.durationMs === undefined ? "" : " · " + formatLatency(turn.durationMs)) + (target ? " · " + t("logDetailContextHere") : "")),
+											renderTurnPreview(t, turn),
+										);
+									}),
+								);
+
+			const locateInLog = (entry) => {
+				try {
+					requestLogFocus({ sessionId: entry.sessionId, callId: entry.callId, askedAt: entry.askedAt });
+					if (typeof logTabOpener === "function") logTabOpener(entry.sessionId);
+					else openApprovalLog();
+				} catch {
+					try {
+						openApprovalLog();
+					} catch {
+						/* the dialog stays usable without the jump */
+					}
+				}
+				setLogDetail(undefined);
 			};
 
 			const logDialog =
@@ -2211,15 +2364,17 @@ window.__ModuleLoader__.load({
 								),
 								detailRow(t("logDetailTime"), formatLogTime(logDetail.askedAt)),
 								detailRow(t("logDetailTool"), logDetail.toolName === "" ? "?" : logDetail.toolName),
-								detailRow(t("logDetailOutcome"), outcomeLabelOf(logDetail)),
-								detailRow(t("logDetailVia"), logDetail.via === "panel" ? t("logViaPanel") : t("logViaUnknown")),
+								detailRow(t("logDetailOutcome"), resolvedOutcome(logDetail)),
+								detailRow(t("logDetailVia"), resolvedVia(logDetail)),
 								detailRow(t("logDetailLatency"), typeof logDetail.latencyMs === "number" ? formatLatency(logDetail.latencyMs) : undefined),
 								detailRow(t("logDetailSession"), logDetail.sessionTitle ?? shortSessionId(logDetail.sessionId)),
 								detailRow(t("logDetailReason"), logDetail.reason),
 								detailRow(t("logDetailNote"), logDetail.note),
+								contextBlock,
 								h(
 									"div",
 									{ style: logActionsStyle },
+									h("button", { type: "button", style: settingsButtonStyle, onClick: () => locateInLog(logDetail) }, t("logDetailJump")),
 									h("button", { type: "button", style: settingsButtonStyle, onClick: () => void copyDetail(logDetail) }, logDetailCopied ? t("logDetailCopied") : t("logDetailCopy")),
 								),
 							),
@@ -3238,6 +3393,53 @@ async function revealApproval(turn, callId) {
 			return React.useSyncExternalStore(subscribeLogWindow, getLogWindowState, getLogWindowState);
 		}
 
+		/**
+		 * A "locate in the log" request handed from the settings dialog to the log
+		 * panel (sidebar tab or floating window), which owns the actual scrolling.
+		 */
+		let logFocusRequest = null;
+		const logFocusListeners = new Set();
+
+		function requestLogFocus(focus) {
+			logFocusRequest = focus === undefined || focus === null ? null : Object.assign({ at: Date.now() }, focus);
+			for (const listener of Array.from(logFocusListeners)) {
+				try {
+					listener();
+				} catch {
+					/* one subscriber must not break the rest */
+				}
+			}
+			return logFocusRequest;
+		}
+
+		function takeLogFocus() {
+			return logFocusRequest;
+		}
+
+		function clearLogFocus() {
+			if (logFocusRequest === null) return;
+			logFocusRequest = null;
+			for (const listener of Array.from(logFocusListeners)) {
+				try {
+					listener();
+				} catch {
+					/* one subscriber must not break the rest */
+				}
+			}
+		}
+
+		function subscribeLogFocus(listener) {
+			if (typeof listener !== "function") return () => {};
+			logFocusListeners.add(listener);
+			return () => {
+				logFocusListeners.delete(listener);
+			};
+		}
+
+		function useLogFocusRequest() {
+			return React.useSyncExternalStore(subscribeLogFocus, takeLogFocus, takeLogFocus);
+		}
+
 		// The right sidebar keeps one log tab per session, so a jump that switches
 		// sessions remounts this panel under another session. Remember what the
 		// reader was looking at (session, view, filter, query, scroll) and restore
@@ -3263,6 +3465,25 @@ async function revealApproval(turn, callId) {
 			reply: { whiteSpace: "pre-wrap", background: "var(--dsw-alias-bg-layer-1, #161616)", borderLeft: "3px solid var(--dsw-alias-border-l2, #3a3a3a)", borderRadius: 8, padding: "7px 11px", margin: "8px 0 2px" },
 			// Mid-turn assistant text: plain transcript prose, not a bubble.
 			assistant: { whiteSpace: "pre-wrap", margin: "10px 2px", color: "var(--dsw-alias-label-primary, #e8e8e8)" },
+			turnPreviewCard: {
+				border: "1px solid var(--dsw-alias-border-l2, #3a3a3a)",
+				borderLeft: "4px solid var(--dsw-alias-state-warn-primary, #e0a45e)",
+				borderRadius: 8,
+				padding: "6px 8px",
+				margin: "6px 0",
+				background: "var(--dsw-alias-bg-layer-1, #161616)",
+			},
+			turnPreviewPre: {
+				whiteSpace: "pre-wrap",
+				overflowWrap: "anywhere",
+				background: "var(--dsw-alias-bg-base, #101010)",
+				padding: "6px 8px",
+				borderRadius: 6,
+				marginTop: 4,
+				maxHeight: 140,
+				overflow: "auto",
+				fontSize: 12,
+			},
 			card: { border: "1px solid var(--dsw-alias-border-l2, #3a3a3a)", borderLeft: "4px solid var(--dsw-alias-state-success-primary, #4ec9a0)", borderRadius: 10, padding: "8px 10px", margin: "8px 0", background: "var(--dsw-alias-bg-layer-1, #161616)" },
 			meta: { color: "var(--dsw-alias-label-tertiary, #9a9a9a)", fontSize: 12, marginTop: 2, whiteSpace: "pre-wrap" },
 			actions: { display: "flex", gap: 6, flexWrap: "wrap", marginTop: 6 },
@@ -3377,6 +3598,48 @@ async function revealApproval(turn, callId) {
 			return items;
 		}
 
+		/**
+		 * Transcript-shaped preview of one turn: user bubbles, approval cards, mid-turn
+		 * assistant prose and the final reply, drawn with the log panel's own styles.
+		 */
+		function renderTurnPreview(t, turn) {
+			const nodes = [];
+			try {
+				for (const item of turnTimeline(turn)) {
+					if (item.kind === "approval") {
+						const entry = item.entry;
+						const meta = [entry.outcomeLabel, entry.cause === undefined ? undefined : entry.cause.label, formatLatency(entry.latencyMs)]
+							.filter((part) => typeof part === "string" && part !== "")
+							.join(" · ");
+						nodes.push(
+							h(
+								"div",
+								{ key: item.key, style: hostStyles.turnPreviewCard },
+								h("div", { style: { fontWeight: 600 } }, entry.title ?? entry.toolName ?? ""),
+								meta === "" ? null : h("div", { style: hostStyles.meta }, meta),
+								entry.operation !== undefined && typeof entry.operation.command === "string" && entry.operation.command !== ""
+									? h("pre", { style: hostStyles.turnPreviewPre }, entry.operation.command)
+									: null,
+								typeof entry.reasonPreview === "string" && entry.reasonPreview !== ""
+									? h("div", { style: hostStyles.meta }, t("hostLogReason") + "：" + entry.reasonPreview)
+									: null,
+							),
+						);
+					} else if (item.kind === "assistant") {
+						nodes.push(h("div", { key: item.key, style: hostStyles.assistant }, item.text));
+					} else {
+						nodes.push(h("div", { key: item.key, style: hostStyles.userRow }, h("div", { style: hostStyles.userBubble }, item.text)));
+					}
+				}
+				if (turn.finalReply !== undefined && turn.finalReply !== null) {
+					nodes.push(h("div", { key: "reply", style: hostStyles.reply }, turn.finalReply.text));
+				}
+			} catch {
+				/* a malformed turn must not break the dialog */
+			}
+			return nodes;
+		}
+
 		function HostLogPanel(props) {
 			const t = props.t;
 			const uiSession = props.uiSession;
@@ -3403,6 +3666,42 @@ async function revealApproval(turn, callId) {
 			const stampRef = React.useRef(undefined);
 			/** Monotonic token so a slow answer cannot overwrite a newer request. */
 			const reqRef = React.useRef(0);
+			// A "locate in the log" request from the settings dialog: adopt its session,
+			// switch to the flat list and highlight the matching approval.
+			const focusRequest = useLogFocusRequest();
+			React.useEffect(() => {
+				if (focusRequest === null) return;
+				if (typeof focusRequest.sessionId === "string" && focusRequest.sessionId !== "" && focusRequest.sessionId !== sessionId) {
+					setSessionId(focusRequest.sessionId);
+					setLog(undefined);
+					setTree(undefined);
+					setDetails({});
+					setExpandedId(undefined);
+				}
+				setView("list");
+			}, [focusRequest, sessionId]);
+			React.useEffect(() => {
+				if (focusRequest === null || log === undefined) return;
+				if (typeof focusRequest.sessionId === "string" && focusRequest.sessionId !== "" && log.session !== undefined && log.session.id !== focusRequest.sessionId) return;
+				const entries = Array.isArray(log.entries) ? log.entries : [];
+				if (entries.length === 0) return;
+				let chosen = focusRequest.callId === undefined ? undefined : entries.find((entry) => entry.callId === focusRequest.callId);
+				if (chosen === undefined) {
+					let bestGap = Number.POSITIVE_INFINITY;
+					for (const entry of entries) {
+						const gap = Math.abs((entry.askedAt ?? 0) - (focusRequest.askedAt ?? 0));
+						if (gap >= bestGap) continue;
+						bestGap = gap;
+						chosen = entry;
+					}
+				}
+				if (chosen === undefined) {
+					clearLogFocus();
+					return;
+				}
+				setHighlightId(chosen.approvalId);
+				clearLogFocus();
+			}, [focusRequest, log]);
 			// The tab stays mounted across sessions, so a docked-but-hidden panel must
 			// not decode session logs at boot: that work belongs to the first paint that
 			// actually shows it.

@@ -220,6 +220,12 @@ const expectedKeys = [
   "logDetailSession",
   "logDetailReason",
   "logDetailNote",
+  "logDetailJump",
+  "logDetailContextHere",
+  "logDetailContext",
+  "logDetailContextOff",
+  "logDetailContextLoading",
+  "logDetailContextMissing",
   // 0.4.0 complete approval log (host half, read-only)
   "hostLogLabel",
   "hostLogDesc",
