@@ -194,6 +194,7 @@ window.__ModuleLoader__.load({
 			hostLogLocateFailed: "没能定位到第 {turn} 轮：这一轮不在已加载的历史里（侧栏「本轮上下文」可直接看）。",
 			hostLogLocatePanel: "已在面板中定位到第 {turn} 轮。",
 			hostLogSwitchFailed: "无法切换会话；请先手动选中该会话再打开。",
+			hostLogTheme: "浅色 / 深色",
 			hostLogExportHint: "单文件 HTML，可离线打开；含会话内容，导出即离开本机。",
 			logExportHtmlFailed: "导出失败：当前环境不支持文件下载。",
 			// 0.3.0 update check (registry metadata only)
@@ -361,6 +362,7 @@ window.__ModuleLoader__.load({
 			hostLogLocateFailed: "Could not locate turn {turn}: it is outside the loaded history (use Turn context in the panel).",
 			hostLogLocatePanel: "Scrolled to turn {turn} in the panel.",
 			hostLogSwitchFailed: "Could not switch sessions; select that session first.",
+			hostLogTheme: "Light / dark",
 			hostLogExportHint: "Single-file HTML, opens offline; it contains session content, so exporting moves it off this machine.",
 			logExportHtmlFailed: "Export failed: file download is unavailable in this environment.",
 			// 0.3.0 update check (registry metadata only)
@@ -2756,39 +2758,42 @@ window.__ModuleLoader__.load({
 				details: labels.details ?? "Details",
 				empty: labels.empty ?? "No approvals",
 				exported: labels.exported ?? "Exported",
+				theme: labels.theme ?? "Light / dark",
 			};
 			return (
 				"<!doctype html>\n<html lang=\"zh\">\n<head>\n<meta charset=\"utf-8\">\n" +
 				"<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n<title>" +
 				title +
 				"</title>\n<style>" +
-				"body{margin:0;font:14px/1.55 -apple-system,'Segoe UI',system-ui,sans-serif;color:#1f2328;background:#f6f7f9}" +
+				":root{--bg:#f6f7f9;--fg:#1f2328;--muted:#57606a;--card:#ffffff;--line:#d8dee4;--line-soft:#f0f2f4;--accent:#0969da;--accent-ink:#ffffff;--user-bg:#eef6ff;--reply-bg:#f6f8fa;--reply-line:#bf8700;--ok:#1a7f37;--bad:#cf222e;--warn:#bf8700}" +
+				":root[data-theme=dark]{--bg:#0f1115;--fg:#e6e6e6;--muted:#9aa4af;--card:#161a20;--line:#2c323c;--line-soft:#20252c;--accent:#4d8df6;--accent-ink:#0b1220;--user-bg:#16233a;--reply-bg:#141a22;--reply-line:#c9a227;--ok:#3fb950;--bad:#f85149;--warn:#d29922}" +
+				"body{margin:0;font:14px/1.55 -apple-system,'Segoe UI',system-ui,sans-serif;color:var(--fg);background:var(--bg)}" +
 				".wrap{display:grid;grid-template-columns:260px 1fr;gap:18px;max-width:1240px;margin:0 auto;padding:18px}" +
-				"aside{position:sticky;top:18px;align-self:start;max-height:calc(100vh - 36px);overflow:auto;background:#fff;border:1px solid #d8dee4;border-radius:10px;padding:10px}" +
+				"aside{position:sticky;top:18px;align-self:start;max-height:calc(100vh - 36px);overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}" +
 				"main{min-width:0}" +
 				"h1{font-size:18px;margin:0 0 4px}" +
-				".meta{color:#57606a;font-size:12px;margin-bottom:10px;word-break:break-all}" +
-				".toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 14px;position:sticky;top:0;background:#f6f7f9;padding:8px 0;z-index:2}" +
-				"input[type=search]{flex:1;min-width:180px;padding:6px 8px;border:1px solid #d8dee4;border-radius:8px}" +
-				"button{padding:5px 10px;border:1px solid #d8dee4;border-radius:8px;background:#fff;cursor:pointer}" +
-				"button.on{background:#0969da;border-color:#0969da;color:#fff}" +
-				".turn{background:#fff;border:1px solid #d8dee4;border-radius:12px;padding:12px;margin-bottom:14px}" +
-				".turn h2{font-size:13px;margin:0 0 8px;color:#57606a;font-weight:600}" +
+				".meta{color:var(--muted);font-size:12px;margin-bottom:10px;word-break:break-all}" +
+				".toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 14px;position:sticky;top:0;background:var(--bg);padding:8px 0;z-index:2}" +
+				"input[type=search]{flex:1;min-width:180px;padding:6px 8px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg)}" +
+				"button{padding:5px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--fg);cursor:pointer}" +
+				"button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}" +
+				".turn{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:14px}" +
+				".turn h2{font-size:13px;margin:0 0 8px;color:var(--muted);font-weight:600}" +
 				".user-row{display:flex;justify-content:flex-end;margin:6px 0}" +
-				".user{max-width:78%;white-space:pre-wrap;text-align:right;background:#eef6ff;border-right:3px solid #0969da;padding:6px 10px;border-radius:6px}" +
-				".reply{white-space:pre-wrap;background:#f6f8fa;border-left:3px solid #bf8700;padding:6px 10px;border-radius:6px;margin:6px 0}" +
-				".ap{border:1px solid #d8dee4;border-left:4px solid #1a7f37;border-radius:8px;padding:8px 10px;margin:8px 0;background:#fff}" +
-				".ap.rejected{border-left-color:#cf222e}" +
-				".ap.unknown{border-left-color:#bf8700}" +
-				".ap.hit{outline:2px solid #0969da;outline-offset:2px}" +
+				".user{max-width:78%;white-space:pre-wrap;text-align:right;background:var(--user-bg);border-right:3px solid var(--accent);padding:6px 10px;border-radius:6px}" +
+				".reply{white-space:pre-wrap;background:var(--reply-bg);border-left:3px solid var(--reply-line);padding:6px 10px;border-radius:6px;margin:6px 0}" +
+				".ap{border:1px solid var(--line);border-left:4px solid var(--ok);border-radius:8px;padding:8px 10px;margin:8px 0;background:var(--card)}" +
+				".ap.rejected{border-left-color:var(--bad)}" +
+				".ap.unknown{border-left-color:var(--warn)}" +
+				".ap.hit{outline:2px solid var(--accent);outline-offset:2px}" +
 				".ap-title{font-weight:600}" +
-				".ap-sub{color:#57606a;font-size:12px;margin-top:2px;white-space:pre-wrap}" +
+				".ap-sub{color:var(--muted);font-size:12px;margin-top:2px;white-space:pre-wrap}" +
 				".ap-actions{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap}" +
 				".ap-actions a,.ap-actions button{font-size:12px;padding:2px 8px}" +
-				"pre{white-space:pre-wrap;word-break:break-word;background:#f6f8fa;padding:8px;border-radius:6px;max-height:320px;overflow:auto;font-size:12px}" +
-				"aside a{display:block;padding:5px 6px;color:#1f2328;text-decoration:none;border-radius:6px;font-size:12px;border-bottom:1px solid #f0f2f4}" +
-				"aside a:hover{background:#eef6ff}" +
-				"aside .side-title{font-weight:600;font-size:12px;color:#57606a;margin:2px 0 6px}" +
+				"pre{white-space:pre-wrap;word-break:break-word;background:var(--reply-bg);padding:8px;border-radius:6px;max-height:320px;overflow:auto;font-size:12px}" +
+				"aside a{display:block;padding:5px 6px;color:var(--fg);text-decoration:none;border-radius:6px;font-size:12px;border-bottom:1px solid var(--line-soft)}" +
+				"aside a:hover{background:var(--user-bg)}" +
+				"aside .side-title{font-weight:600;font-size:12px;color:var(--muted);margin:2px 0 6px}" +
 				".hidden{display:none}" +
 				"@media (max-width:820px){.wrap{grid-template-columns:1fr}aside{position:static;max-height:none}}" +
 				"</style>\n</head>\n<body>\n<div class=\"wrap\">\n<aside id=\"side\"></aside>\n<main>\n<h1 id=\"doc-title\"></h1>\n<div class=\"meta\" id=\"doc-meta\"></div>\n" +
@@ -2806,8 +2811,13 @@ window.__ModuleLoader__.load({
 				escapeHtmlText(strings.note) +
 				"</button>" +
 				"<span id=\"count\" class=\"meta\"></span>" +
+				"<button id=\"theme\" type=\"button\" title=\"" +
+				escapeHtmlText(strings.theme) +
+				"\">◐</button>" +
 				"</div>\n<div id=\"doc\"></div>\n</main>\n</div>\n" +
 				"<script>\n" +
+				"(function(){var k='ard-export-theme';var saved=null;try{saved=localStorage.getItem(k);}catch(e){}var dark=window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches;document.documentElement.dataset.theme=saved||(dark?'dark':'light');})();\n" +
+				"function toggleTheme(){var el=document.documentElement;var next=el.dataset.theme==='dark'?'light':'dark';el.dataset.theme=next;try{localStorage.setItem('ard-export-theme',next);}catch(e){}}\n" +
 				"var DATA = " +
 				embedded +
 				";\n" +
@@ -2903,6 +2913,7 @@ window.__ModuleLoader__.load({
 				"  setTimeout(function(){el.classList.remove('hit');},2500);\n" +
 				"}\n" +
 				"document.getElementById('q').addEventListener('input',applyFilter);\n" +
+				"document.getElementById('theme').addEventListener('click',toggleTheme);\n" +
 				"Array.prototype.forEach.call(document.querySelectorAll('[data-filter]'),function(button){\n" +
 				"  button.addEventListener('click',function(){\n" +
 				"    filter=button.getAttribute('data-filter');\n" +
@@ -3966,6 +3977,7 @@ async function revealApproval(turn, callId) {
 							result: t("hostLogResult"),
 							details: t("hostLogDetail"),
 							exported: t("hostLogExportTitle"),
+							theme: t("hostLogTheme"),
 						},
 					});
 					const ok = downloadTextFile("dsh-approval-log-" + stamp + ".html", "text/html;charset=utf-8", html);

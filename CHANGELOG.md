@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   row of the local *Approval log* in Settings opens a small details dialog (time,
   tool, outcome, source, latency, session, reason and the note) with a copy button,
   plus the surrounding turn (one turn either side) when the complete log is enabled.
+- **Theme-aware HTML export.** The exported single file follows the system light/dark
+  preference and carries a ◐ toggle that remembers the reader's choice.
 - **Read-only host routes.** `index.js` registers five same-origin GET routes
   (`/sessions`, `/log`, `/tree`, `/detail`, `/stat`) that decode this machine's
   `session.v4.jsonl.zstd` on demand. Nothing is written, watched, or scanned in the

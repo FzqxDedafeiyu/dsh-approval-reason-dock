@@ -270,6 +270,7 @@ const expectedKeys = [
   "hostLogNoSession",
   "hostLogPartialNote",
   "hostLogExportTitle",
+  "hostLogTheme",
   "hostLogExportHint",
   "logExportHtmlFailed",
   "hostLogWindowTitle",
