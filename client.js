@@ -11,7 +11,7 @@ window.__ModuleLoader__.load({
 		const MAX_REASON_CHARS = 500;
 		// 0.3.0: shown by the update checker; the harness keeps it in sync with
 		// package.json.
-		const PLUGIN_VERSION = "0.4.1";
+		const PLUGIN_VERSION = "0.4.2";
 		// Settings are persisted per browser. 0.2.0 shipped two allow-side
 		// switches; 0.3.0 adds allow-side delivered notices (on, 3 s) plus an
 		// approval log and update checks (both off).
@@ -447,6 +447,48 @@ window.__ModuleLoader__.load({
 		function rememberAnsweredApproval(pending) {
 			if (pending === null || pending === undefined || typeof pending !== "object") return;
 			answeredApprovals.add(pending);
+		}
+
+		/**
+		 * Per-approval-instance id. Approval keys restart at 1 and can repeat inside
+		 * one client load, so the key string alone must never be the delivery
+		 * identity: two different approvals with the same key and the same note must
+		 * both reach the host.
+		 */
+		const approvalInstanceIds = new WeakMap();
+		let approvalInstanceSeq = 0;
+
+		function approvalInstanceId(pending) {
+			if (pending === null || pending === undefined || typeof pending !== "object") return "none";
+			const existing = approvalInstanceIds.get(pending);
+			if (existing !== undefined) return existing;
+			approvalInstanceSeq += 1;
+			const created = "ap" + approvalInstanceSeq;
+			approvalInstanceIds.set(pending, created);
+			return created;
+		}
+
+		/**
+		 * Delivery identity for one note. Includes the approval *instance* so two
+		 * approvals that reuse a key (or lack one and fall back to the session id)
+		 * still deliver separately, while a retry of the same approval does not.
+		 */
+		function deliveryKey(target, outcome, prefix, reason) {
+			if (reason === "" || target === undefined || target === null) return undefined;
+			return (
+				mountNonce +
+				"|" +
+				approvalInstanceId(target.pending) +
+				"|" +
+				target.sessionId +
+				"|" +
+				target.key +
+				"|" +
+				outcome +
+				"|" +
+				prefix +
+				reason
+			);
 		}
 
 		function timeZone() {
@@ -1692,8 +1734,10 @@ window.__ModuleLoader__.load({
 					try {
 						const reason = withNote ? normalizeReason(draft) : "";
 						const prefix = outcome === "allowed-once" ? t("allowPrefix") : t("reasonPrefix");
-						// Stable per approval + outcome + text, so any repeat is a no-op.
-						const noteKey = reason === "" ? undefined : mountNonce + "|" + target.sessionId + "|" + target.key + "|" + outcome + "|" + prefix + reason;
+						// Identity = this approval *instance* + outcome + text, so a repeat
+						// submit is a no-op while a second approval (even with the same key
+						// and note) still gets delivered.
+						const noteKey = deliveryKey(target, outcome, prefix, reason);
 						let result;
 						try {
 							result = await answerApproval(target, remote, prefix, reason, outcome, { noteKey });
@@ -4390,6 +4434,7 @@ async function revealApproval(turn, callId) {
 			normalizeReason,
 			errorText,
 			deliverReason,
+			deliveryKey,
 			stableRequestId,
 			firstApproval,
 			approvalFromStatus,

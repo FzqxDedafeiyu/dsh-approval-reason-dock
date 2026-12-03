@@ -131,7 +131,7 @@ cd <repo working copy>
 npm install
 
 # 跑沙箱测试（不接触运行中的 DSH）
-npm test                 # = node test/harness.mjs，当前 614/614
+npm test                 # = node test/harness.mjs，当前 619/619
 
 # 校验发布文件清单
 npm run pack:check       # = npm pack --dry-run
@@ -139,7 +139,7 @@ npm run pack:check       # = npm pack --dry-run
 
 - 0.2.0 起组件交互测试渲染用 `react-test-renderer@^18.3.1`（devDependency）；安装时如遇 `EPERM`，把 npm 缓存指到工作区临时目录：`cmd /c npm.cmd install --save-dev react-test-renderer@^18.3.1 --cache <workspace-temp>\npm-cache --no-audit --no-fund`。
 - 0.3.0 的 460 项检查在 0.2.0 的 309 项基础上增加约 148 项：六字段默认值与旧存储迁移、ms 夹取、送达通知队列（上限 2 / 文案键 / 渲染 / 真实 timer 自动消失 / 新卡与切会话不丢 / 失败不入队）、审批日志（默认关 / asked→decided 合并 / unknown 不覆盖 + panel 决策可升级竞态 unknown / lost 检测跳过作答中的 key / 200 与 100 上限 / 导出 / 过滤 / 清空 / 损坏存储）、更新检查（semver 含 pre / stub fetch 的 available、latest、failed、http 错误 / `PLUGIN_VERSION` 与 package.json 一致）、设置区六行控件与联动。
-- 0.4.1 的 **614** 项检查（0.4.0 为 605，0.4.1 补 9 项：重复投递只 prompt 一次、裸接受值不回落 queue、同一决定连答两次只投递一次、确定性 requestId 形状）在 0.3.0 的 460 项基础上继续增加：七字段设置与 `hostLog` 迁移、输入修复（组词回车不误答、跨会话草稿、Enter 换行 / Ctrl+Y 允许 / Ctrl+Enter 拒绝、确认视图 Enter/Esc、`repeat` 忽略、取消后焦点与光标回到末尾）、审批留言按时间排序与会话气泡、切回会话恢复定位（`recentJumps` 30 分钟）、右侧栏停靠页与会话清单（只列有审批、标题来自首帧）、以及 58 项宿主半检查（zstd fixture、分页、坏帧、非 v4 降级、路径穿越、鉴权、mtime 缓存）。
+- 0.4.2 的 **619** 项检查（0.4.0 为 605；0.4.1 补 9 项：重复投递只 prompt 一次、裸接受值不回落 queue、同一决定连答两次只投递一次、确定性 requestId 形状；0.4.2 补 5 项：审批实例键、缺 key 审批、两笔同文本各自投递）在 0.3.0 的 460 项基础上继续增加：七字段设置与 `hostLog` 迁移、输入修复（组词回车不误答、跨会话草稿、Enter 换行 / Ctrl+Y 允许 / Ctrl+Enter 拒绝、确认视图 Enter/Esc、`repeat` 忽略、取消后焦点与光标回到末尾）、审批留言按时间排序与会话气泡、切回会话恢复定位（`recentJumps` 30 分钟）、右侧栏停靠页与会话清单（只列有审批、标题来自首帧）、以及 58 项宿主半检查（zstd fixture、分页、坏帧、非 v4 降级、路径穿越、鉴权、mtime 缓存）。
 
 - 本机 `git` 是 **MinGit 便携版**：`%LOCALAPPDATA%\Microsoft\WinGet\Packages\Git.MinGit\cmd\git.exe`（未永久加入已运行进程的 PATH，命令里可临时前置）。
 - 本机 npm：`npm.cmd`（PowerShell 直接 `npm` 可能被执行策略拦 `npm.ps1`，用 `npm.cmd` 或 `cmd /c`）。
@@ -266,6 +266,7 @@ $git = '%LOCALAPPDATA%\Microsoft\WinGet\Packages\Git.MinGit\cmd\git.exe'
 | 2026-11-17 | 0.3.0 | 允许说明送达提醒（`allowNotice` 默认开、`allowNoticeMs` 默认 3000ms 并夹取 1–10 秒、最多 2 条内存队列、最后一条重新计时、新卡/切会话不丢、queue 降级 warn 色 + ⚠️、只影响允许侧）、文案修正（steer 提示「下一步模型可见」、输入提示不再写「立即进入当前对话」）、审批日志基础版（`approvalLog` 默认关、key `dsh-approval-reason-dock:log:v1` schema v1、总量 200 / 每会话 100 上限、查看/过滤/导出/清空、内置卡决定记「结果未知」、只本机不上传）、更新检查（`updateCheck` 默认关、只查 npm registry 的包名与版本号、semver 比较、只提示更新命令不安装、缓存 1 小时、失败静默）、设置六字段与 0.2.0 旧存储迁移；harness 460/460；`engines.dsh` / `exports.inject` / `dsh.client.inject` / `index.js` 不变；README / CHANGELOG / MAINTENANCE / ALLOW-WITH-NOTE / locale / 预览图源文件同步；**真机验证通过（2026-11-17，DSH 0.2.2）**，含两个真机修复（日志竞态 `e27ab30`、跨重启日志 id `92892f1`） |
 | 2026-11-26 | 0.4.0 | 右侧栏「审批日志」停靠页（`sidebarRightTabs` 类型 + `openTabIn`，失败退回独立窗口）；只读宿主半（`/sessions` `/log` `/tree` `/detail` `/stat`，复用 `connection.requestRejection` 鉴权、不写盘不扫描、字段截断 500、按 mtime 缓存 8 个会话）；会话树/清单/搜索/详情/定位（callId 优先、仅限已加载窗口、失败明说）/复制搜索片段/导出 HTML+JSON（HTML 跟随系统深浅色并可切换）；设置页「本机审批日志」每行可点开详情弹窗（元数据 + 前后各一轮的会话预览，并按 callId 在侧栏日志中定位）；会话树补轮次中段的助手发言；会话列表只列有审批的会话（跳过 `mnemon-*`）；键盘规则改为 Enter 换行、Ctrl+Y 允许、Ctrl+Enter 拒绝、确认框 Enter/Esc、组词与按住按键忽略、取消后焦点回说明框并置于末尾；修复组词回车误拒绝与跨会话草稿被清；harness 605/605（含宿主 58 项，Node 20 跳过）；`engines.dsh` 不变 |
 | 2026-12-03 | 0.4.1 | 修复审批附言重复注入：投递按（本次客户端 nonce + 会话 + 审批 key + 结果 + 附言）派生确定性 requestId（命中宿主 requestId 去重）、已投递附言本地缓存、已作答审批对象 WeakSet 忽略重复提交；仅显式 ok:false/抛错才回落 queue（裸接受值不再误判为失败）；新增 9 项回归检查（605 → 614）；真机复验：单次/暴力触发（连按 Enter + 双击确认）均只注入 1 条、新轮次无幽灵副本 |
+| 2026-12-03 | 0.4.2 | 修复 0.4.1 投递缓存的键碰撞（外部审查 P2）：投递身份加入「审批实例 id」（由宿主 pending 对象 WeakMap 分配），两笔 key 相同/缺 key 的审批不再共用一条投递记录；新增 5 项检查（614 → 619）；npm 仍未发布，0.4.1 仅存在于 GitHub |
 
 ## 十一、参考
 

@@ -4,6 +4,19 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.2] - 2026-12-03
+
+### Fixed
+
+- **The delivery cache keys on the approval instance, not just its key string.**
+  Approval keys restart at 1 and can repeat inside one client load (and a pending
+  approval without a key falls back to the session id), so two different approvals
+  with the same key, outcome and note could share one cache entry and the second
+  note was silently swallowed. The key now includes a per-instance id taken from
+  the host's pending object (WeakMap), so repeats of one approval stay a no-op
+  while different approvals each deliver. Regression tests cover instance keys,
+  missing-key approvals and two same-text deliveries (harness 614 → **619**).
+
 ## [0.4.1] - 2026-12-03
 
 ### Fixed

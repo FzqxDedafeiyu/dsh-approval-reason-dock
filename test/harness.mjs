@@ -601,6 +601,33 @@ const answerOutcomes = (events) => events.filter((event) => event.kind === "answ
   check("the repeated decision reports a reused delivery", second.delivery !== undefined && second.delivery.reused === true);
 }
 
+// Two distinct approvals may reuse a key (and may have no key at all, falling
+// back to the session id). They must never share one delivery record.
+{
+  const first = eventTarget("generic");
+  const second = eventTarget("generic");
+  const keyA = internals.deliveryKey(first.target, "allowed-once", "P", "同名附言");
+  const keyB = internals.deliveryKey(second.target, "allowed-once", "P", "同名附言");
+  check("two approval instances never share a delivery key", keyA !== keyB);
+  equal("one approval keeps its delivery key across retries", keyA, internals.deliveryKey(first.target, "allowed-once", "P", "同名附言"));
+
+  const remoteA = eventRemote({ ok: true }, first.events);
+  const remoteB = eventRemote({ ok: true }, second.events);
+  await internals.answerApproval(first.target, remoteA, "P", "同名附言", "allowed-once", { noteKey: keyA });
+  await internals.answerApproval(second.target, remoteB, "P", "同名附言", "allowed-once", { noteKey: keyB });
+  equal("each approval delivers its own note", remoteA.calls.length + remoteB.calls.length, 2);
+  check(
+    "the two deliveries use different request ids",
+    remoteA.calls[0].requestId !== remoteB.calls[0].requestId,
+  );
+
+  const missingKeyTarget = { sessionId: "session-1", pending: { kind: "approval", answerable: true, answer: async () => {} }, key: "session-1" };
+  const otherMissingKeyTarget = { sessionId: "session-1", pending: { kind: "approval", answerable: true, answer: async () => {} }, key: "session-1" };
+  const keyMissingA = internals.deliveryKey(missingKeyTarget, "allowed-once", "P", "同一句");
+  const keyMissingB = internals.deliveryKey(otherMissingKeyTarget, "allowed-once", "P", "同一句");
+  check("missing-key approvals still get distinct delivery keys", keyMissingA !== keyMissingB);
+}
+
 /* --------------------------------------------------------------- render */
 
 console.log("render");
