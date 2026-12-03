@@ -692,6 +692,7 @@ function projectTreeNode(entry) {
 const PLUGIN_NAME = "dsh-approval-reason-dock";
 const REGISTRY_LATEST = `https://registry.npmjs.org/${PLUGIN_NAME}/latest`;
 const TARBALL_LIMIT = 8 * 1024 * 1024;
+const UPDATE_DOWNLOAD_TIMEOUT_MS = 30_000;
 const PLUGIN_ROOT = path.dirname(fileURLToPath(import.meta.url));
 
 /** Installed version, read from a plugin manifest (defaults to this plugin). */
@@ -709,12 +710,7 @@ function snapshotTree(root) {
   const files = new Set();
   const dirs = new Set();
   const walk = (dir, prefix) => {
-    let entries;
-    try {
-      entries = fs.readdirSync(dir, { withFileTypes: true });
-    } catch {
-      return;
-    }
+    const entries = fs.readdirSync(dir, { withFileTypes: true });
     for (const entry of entries) {
       const relative = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
       if (entry.isDirectory()) {
@@ -755,8 +751,12 @@ function restoreTree(root, backup, before) {
   }
   fs.cpSync(backup, root, { recursive: true, force: true });
   const restored = snapshotTree(root);
-  const sameSize = restored.files.size === before.files.size && restored.dirs.size >= before.dirs.size;
-  return sameSize && [...before.files].every((file) => restored.files.has(file));
+  return (
+    restored.files.size === before.files.size &&
+    restored.dirs.size === before.dirs.size &&
+    [...before.files].every((file) => restored.files.has(file)) &&
+    [...before.dirs].every((dir) => restored.dirs.has(dir))
+  );
 }
 
 function versionParts(value) {
@@ -839,15 +839,22 @@ async function installUpdate(targetVersion, root = PLUGIN_ROOT) {
   if (typeof fetch !== "function") throw new Error("fetch-unavailable");
   if (typeof targetVersion !== "string" || !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(targetVersion)) throw new Error("invalid-version");
   if (!isNewerVersion(targetVersion, pluginVersion(root))) throw new Error("not-newer");
-  const latestResponse = await fetch(REGISTRY_LATEST, { headers: { accept: "application/json" } });
-  if (latestResponse.ok !== true) throw new Error(`registry-${latestResponse.status}`);
-  const latest = await latestResponse.json();
-  if (latest === null || typeof latest !== "object" || latest.version !== targetVersion) throw new Error("version-not-latest");
-  const tarballUrl = latest.dist !== undefined && latest.dist !== null && typeof latest.dist.tarball === "string" ? latest.dist.tarball : "";
-  if (!tarballUrl.startsWith(`https://registry.npmjs.org/${PLUGIN_NAME}/-/`)) throw new Error("invalid-tarball-url");
-  const tarballResponse = await fetch(tarballUrl);
-  if (tarballResponse.ok !== true) throw new Error(`download-${tarballResponse.status}`);
-  const buffer = Buffer.from(await tarballResponse.arrayBuffer());
+  const signal = AbortSignal.timeout(UPDATE_DOWNLOAD_TIMEOUT_MS);
+  let buffer;
+  try {
+    const latestResponse = await fetch(REGISTRY_LATEST, { headers: { accept: "application/json" }, signal });
+    if (latestResponse.ok !== true) throw new Error(`registry-${latestResponse.status}`);
+    const latest = await latestResponse.json();
+    if (latest === null || typeof latest !== "object" || latest.version !== targetVersion) throw new Error("version-not-latest");
+    const tarballUrl = latest.dist !== undefined && latest.dist !== null && typeof latest.dist.tarball === "string" ? latest.dist.tarball : "";
+    if (!tarballUrl.startsWith(`https://registry.npmjs.org/${PLUGIN_NAME}/-/`)) throw new Error("invalid-tarball-url");
+    const tarballResponse = await fetch(tarballUrl, { signal });
+    if (tarballResponse.ok !== true) throw new Error(`download-${tarballResponse.status}`);
+    buffer = Buffer.from(await tarballResponse.arrayBuffer());
+  } catch (error) {
+    if (signal.aborted) throw new Error("update-download-timeout", { cause: error });
+    throw error;
+  }
   if (buffer.length > TARBALL_LIMIT) throw new Error("tarball-too-large");
   const files = untarGz(buffer);
   const manifestRaw = files.get("package/package.json");
