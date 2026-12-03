@@ -11,7 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Self-update uses a single 30-second deadline for registry metadata and the tarball, including both response bodies. The next queued update can proceed after a timeout.
 - Rollback restores the backup even if scanning for newly added paths encounters an unreadable directory. It verifies the full path sets and compares the original manifest, server and client modules, and Cordis patch against the backup.
 - Update errors before writing display the error without a rollback or backup message.
-- Harness 635 → **648 checks**, including rollback faults and queue recovery after timeouts in both response bodies.
+- Harness 640 → **652 checks**, including rollback faults, the three update failure messages, and queue recovery after timeouts in both response bodies.
 
 ## [0.4.4] - 2026-12-03
 

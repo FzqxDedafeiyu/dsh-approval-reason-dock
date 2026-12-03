@@ -376,6 +376,24 @@ export async function runHostChecks({ check, equal }) {
           fs.writeFileSync = realWriteFile;
         }
 
+        fs.rmSync(path.join(failRoot, "extra"), { recursive: true });
+        const realCopy = fs.cpSync;
+        fs.cpSync = (source, target, options) => {
+          realCopy(source, target, options);
+          if (target === failRoot) realWriteFile(path.join(failRoot, "client.js"), "// incorrect restored bytes");
+        };
+        fs.writeFileSync = (target, data, ...rest) => {
+          if (target === path.join(failRoot, "index.js")) throw new Error("disk full");
+          return realWriteFile(target, data, ...rest);
+        };
+        try {
+          const [result] = await Promise.allSettled([internals.installUpdate("9.9.9", failRoot)]);
+          equal("incorrect restored bytes prevent claiming a full rollback", result.reason?.rolledBack, false);
+        } finally {
+          fs.cpSync = realCopy;
+          fs.writeFileSync = realWriteFile;
+        }
+
         // Concurrent requests run one at a time; the later one re-reads the version
         // and refuses to overwrite the install that just finished.
         const raceRoot = path.join(root, "plugin-race");

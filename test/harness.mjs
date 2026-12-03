@@ -1809,7 +1809,10 @@ check("semverGt is strict", internals.semverGt("0.3.0", "0.3.0") === false && in
 {
   const originalFetch = globalThis.fetch;
   const originalLocalStorage = globalThis.localStorage;
-  globalThis.fetch = async () => ({ ok: true, json: async () => ({ version: "9.9.9" }) });
+  let updateError;
+  globalThis.fetch = async (_url, options) => options?.method === "POST"
+    ? { ok: false, status: 500, json: async () => updateError }
+    : { ok: true, json: async () => ({ version: "9.9.9" }) };
   globalThis.localStorage = fakeStorage();
   try {
     setSettings({ ...internals.DEFAULT_SETTINGS, updateCheck: true });
@@ -1823,6 +1826,20 @@ check("semverGt is strict", internals.semverGt("0.3.0", "0.3.0") === false && in
     const text = textOf(renderer);
     includes("the update check reports the newer version", text, "有新版本 9.9.9");
     includes("the update check shows the command", text, internals.UPDATE_COMMAND);
+    for (const [body, expected] of [
+      [{ error: "update-download-timeout" }, "更新失败：update-download-timeout"],
+      [{ error: "disk full", rolledBack: true }, "更新失败：disk full（原文件已恢复）"],
+      [{ error: "disk full", rolledBack: false }, "更新失败：disk full；未能完整回滚，备份在插件目录旁的 .bak-update-* 里"],
+    ]) {
+      updateError = body;
+      const button = renderer.root.findAllByType("button").find((node) => node.children.includes("立即更新"));
+      await act(async () => { button.props.onClick(); });
+      const status = renderer.root.findAllByType("div").find((node) =>
+        typeof node.children[0] === "string" && node.children[0].startsWith("更新失败："),
+      );
+      equal("the update panel displays the exact failure message", status?.children[0], expected);
+    }
+    await act(async () => { renderer.unmount(); });
   } finally {
     if (originalLocalStorage === undefined) delete globalThis.localStorage;
     else globalThis.localStorage = originalLocalStorage;
