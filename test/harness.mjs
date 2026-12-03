@@ -298,6 +298,7 @@ const expectedKeys = [
   "updateInstalling",
   "updateInstalled",
   "updateRestartHint",
+  "updateInstallError",
   "updateInstallFailed",
   "updateInstallFailedNoRollback",
   "updateAvailablePill",

@@ -706,11 +706,17 @@ function pluginVersion(root = PLUGIN_ROOT) {
 }
 
 /** Files and directories under `root`, so a rollback can restore the exact tree. */
-function snapshotTree(root) {
+function snapshotTree(root, ignoreReadErrors = false) {
   const files = new Set();
   const dirs = new Set();
   const walk = (dir, prefix) => {
-    const entries = fs.readdirSync(dir, { withFileTypes: true });
+    let entries;
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch (error) {
+      if (!ignoreReadErrors) throw error;
+      return;
+    }
     for (const entry of entries) {
       const relative = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
       if (entry.isDirectory()) {
@@ -731,7 +737,7 @@ function snapshotTree(root) {
  * whether the restored tree matches the snapshot.
  */
 function restoreTree(root, backup, before) {
-  const after = snapshotTree(root);
+  const after = snapshotTree(root, true);
   for (const relative of after.files) {
     if (!before.files.has(relative)) {
       try {
@@ -755,7 +761,10 @@ function restoreTree(root, backup, before) {
     restored.files.size === before.files.size &&
     restored.dirs.size === before.dirs.size &&
     [...before.files].every((file) => restored.files.has(file)) &&
-    [...before.dirs].every((dir) => restored.dirs.has(dir))
+    [...before.dirs].every((dir) => restored.dirs.has(dir)) &&
+    ["package.json", "index.js", "client.js", "cordis.patch.yml"].every((file) =>
+      !before.files.has(file) || fs.readFileSync(path.join(root, file)).equals(fs.readFileSync(path.join(backup, file))),
+    )
   );
 }
 
@@ -1129,7 +1138,7 @@ export function apply(ctx) {
             finish(res, 500, {
               ok: false,
               error: String(error?.message ?? error),
-              rolledBack: error?.rolledBack === true,
+              rolledBack: error?.rolledBack,
               backup: typeof error?.backup === "string" ? error.backup : undefined,
             });
           }

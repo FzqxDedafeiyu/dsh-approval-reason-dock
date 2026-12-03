@@ -11,7 +11,7 @@ window.__ModuleLoader__.load({
 		const MAX_REASON_CHARS = 500;
 		// 0.3.0: shown by the update checker; the harness keeps it in sync with
 		// package.json.
-		const PLUGIN_VERSION = "0.4.4";
+		const PLUGIN_VERSION = "0.4.5";
 		// Settings are persisted per browser. 0.2.0 shipped two allow-side
 		// switches; 0.3.0 adds allow-side delivered notices (on, 3 s) plus an
 		// approval log and update checks (both off).
@@ -212,6 +212,7 @@ window.__ModuleLoader__.load({
 			updateInstalling: "正在更新…",
 			updateInstalled: "已更新到 {version}。",
 			updateRestartHint: "请完全重启 DSH 生效。",
+			updateInstallError: "更新失败：{error}",
 			updateInstallFailed: "更新失败：{error}（原文件已恢复）",
 			updateInstallFailedNoRollback: "更新失败：{error}；未能完整回滚，备份在插件目录旁的 .bak-update-* 里",
 			updateAvailablePill: "有新版本 {version} · 设置页可更新",
@@ -387,6 +388,7 @@ window.__ModuleLoader__.load({
 			updateInstalling: "Updating…",
 			updateInstalled: "Updated to {version}.",
 			updateRestartHint: "Restart DSH completely to apply it.",
+			updateInstallError: "Update failed: {error}",
 			updateInstallFailed: "Update failed: {error} (previous files restored)",
 			updateInstallFailedNoRollback: "Update failed: {error}; the rollback was incomplete — the backup is next to the plugin directory",
 			updateAvailablePill: "Version {version} is available · update in Settings",
@@ -2201,7 +2203,7 @@ window.__ModuleLoader__.load({
 					return;
 				}
 				const error = result.body !== undefined && result.body !== null && typeof result.body.error === "string" ? result.body.error : result.error;
-				const rolledBack = result.body !== undefined && result.body !== null && result.body.rolledBack === true;
+				const rolledBack = result.body?.rolledBack;
 				setInstallState({ kind: "failed", version, error: String(error ?? "unknown"), rolledBack });
 			}, []);
 			/** Local-log row whose details are open in the small dialog. */
@@ -2454,7 +2456,9 @@ window.__ModuleLoader__.load({
 										{ style: settingsRiskOffStyle },
 										installState.rolledBack === true
 											? t("updateInstallFailed", { error: installState.error })
-											: t("updateInstallFailedNoRollback", { error: installState.error }),
+											: installState.rolledBack === false
+												? t("updateInstallFailedNoRollback", { error: installState.error })
+												: t("updateInstallError", { error: installState.error }),
 									)
 								: null,
 						)

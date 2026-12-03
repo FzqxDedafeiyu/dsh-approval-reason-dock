@@ -132,7 +132,7 @@ cd <repo working copy>
 npm install
 
 # 跑沙箱测试（不接触运行中的 DSH）
-npm test                 # = node test/harness.mjs，当前 635/635
+npm test                 # = node test/harness.mjs，当前 648/648
 
 # 校验发布文件清单
 npm run pack:check       # = npm pack --dry-run

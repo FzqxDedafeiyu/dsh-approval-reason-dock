@@ -1,6 +1,6 @@
 {
   "name": "dsh-approval-reason-dock",
-  "version": "0.4.4",
+  "version": "0.4.5",
   "description": "Adds an optional note to DSH approval prompts (allow or reject) and confirms every allow before it runs; opt-in delivered notices, a read-only complete approval log with a session tree, search, locate and HTML export, plus an update check stay off the built-in card and DSH's security architecture.",
   "type": "module",
   "license": "MIT",

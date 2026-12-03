@@ -268,8 +268,8 @@ export async function runHostChecks({ check, equal }) {
       const tarball = buildTar({
         "package/package.json": manifest("9.9.9"),
         "package/extra/new-file.js": "// added by 9.9.9",
-        "package/index.js": "// index 9.9.9",
         "package/client.js": "// client 9.9.9",
+        "package/index.js": "// index 9.9.9",
         "package/cordis.patch.yml": "- insert: []",
       });
 
@@ -353,6 +353,29 @@ export async function runHostChecks({ check, equal }) {
           fs.writeFileSync = realWriteFile;
         }
 
+        fs.rmSync(path.join(failRoot, "extra"), { recursive: true });
+        const realReaddir = fs.readdirSync;
+        let failedWrite = false;
+        fs.writeFileSync = (target, data, ...rest) => {
+          if (target === path.join(failRoot, "index.js")) {
+            failedWrite = true;
+            throw new Error("disk full");
+          }
+          return realWriteFile(target, data, ...rest);
+        };
+        fs.readdirSync = (target, ...rest) => {
+          if (failedWrite && target === path.join(failRoot, "extra")) throw new Error("directory busy");
+          return realReaddir(target, ...rest);
+        };
+        try {
+          const [result] = await Promise.allSettled([internals.installUpdate("9.9.9", failRoot)]);
+          equal("unreadable directory prevents claiming a full rollback", result.reason?.rolledBack, false);
+          equal("rollback still restores overwritten files", fs.readFileSync(path.join(failRoot, "client.js"), "utf8"), "// client old");
+        } finally {
+          fs.readdirSync = realReaddir;
+          fs.writeFileSync = realWriteFile;
+        }
+
         // Concurrent requests run one at a time; the later one re-reads the version
         // and refuses to overwrite the install that just finished.
         const raceRoot = path.join(root, "plugin-race");
@@ -366,40 +389,50 @@ export async function runHostChecks({ check, equal }) {
         equal("the second concurrent update is refused", settled.filter((entry) => entry.status === "rejected").length, 1);
         equal("concurrent requests leave the newest version installed", JSON.parse(fs.readFileSync(path.join(raceRoot, "package.json"), "utf8")).version, "9.9.9");
 
-        const timeoutRoot = path.join(root, "plugin-timeout");
-        fs.mkdirSync(timeoutRoot);
-        fs.writeFileSync(path.join(timeoutRoot, "package.json"), manifest("0.0.1"));
         const normalFetch = globalThis.fetch;
         const originalTimeout = AbortSignal.timeout;
-        const controller = new AbortController();
-        let downloadCalls = 0;
-        let registrySignal;
-        let downloadSignal;
-        AbortSignal.timeout = (ms) => downloadCalls === 0 ? controller.signal : originalTimeout(ms);
-        globalThis.fetch = async (url, options) => {
-          if (String(url).endsWith("/latest")) {
-            if (downloadCalls === 0) registrySignal = options.signal;
-            return normalFetch(url, options);
+        for (const stage of ["metadata", "tarball"]) {
+          const timeoutRoot = path.join(root, "plugin-timeout-" + stage);
+          fs.mkdirSync(timeoutRoot);
+          fs.writeFileSync(path.join(timeoutRoot, "package.json"), manifest("0.0.1"));
+          const deadlines = [];
+          let controller;
+          let registrySignal;
+          let downloadSignal;
+          AbortSignal.timeout = (ms) => {
+            const first = deadlines.length === 0;
+            deadlines.push(ms);
+            if (!first) return originalTimeout(ms);
+            controller = new AbortController();
+            return controller.signal;
+          };
+          globalThis.fetch = async (url, options) => {
+            const metadata = String(url).endsWith("/latest");
+            if (deadlines.length !== 1) return normalFetch(url, options);
+            if (metadata) registrySignal = options.signal;
+            else downloadSignal = options.signal;
+            if (metadata && stage === "tarball") return normalFetch(url, options);
+            const read = () => new Promise((_resolve, reject) => {
+              const signal = options.signal;
+              signal.addEventListener("abort", () => reject(signal.reason), { once: true });
+              controller.abort(new DOMException("Deadline exceeded", "TimeoutError"));
+            });
+            return { ok: true, json: read, arrayBuffer: read };
+          };
+          try {
+            const [timedOut, retry] = await Promise.allSettled([
+              internals.enqueueUpdate("9.9.9", timeoutRoot),
+              internals.enqueueUpdate("9.9.9", timeoutRoot),
+            ]);
+            equal(stage + ": one 30-second deadline per attempt", deadlines, [30_000, 30_000]);
+            if (stage === "tarball") check("metadata and tarball share a deadline", registrySignal !== undefined && registrySignal === downloadSignal);
+            equal(stage + ": stalled response body reports a timeout", timedOut.reason?.message, "update-download-timeout");
+            equal(stage + ": timeout does not claim a rollback", timedOut.reason?.rolledBack, undefined);
+            equal(stage + ": queued retry can install after a timeout", retry.value?.version, "9.9.9");
+          } finally {
+            AbortSignal.timeout = originalTimeout;
+            globalThis.fetch = normalFetch;
           }
-          downloadCalls += 1;
-          if (downloadCalls !== 1) return normalFetch(url, options);
-          downloadSignal = options.signal;
-          return { ok: true, arrayBuffer: () => new Promise((_resolve, reject) => {
-            downloadSignal.addEventListener("abort", () => reject(downloadSignal.reason), { once: true });
-            controller.abort(new DOMException("Deadline exceeded", "TimeoutError"));
-          }) };
-        };
-        try {
-          const [timedOut, retry] = await Promise.allSettled([
-            internals.enqueueUpdate("9.9.9", timeoutRoot),
-            internals.enqueueUpdate("9.9.9", timeoutRoot),
-          ]);
-          equal("metadata and tarball share a deadline", registrySignal === downloadSignal, true);
-          equal("a timed out body reports a timeout", timedOut.reason?.message, "update-download-timeout");
-          equal("queued retry can install after a timeout", retry.value?.version, "9.9.9");
-        } finally {
-          AbortSignal.timeout = originalTimeout;
-          globalThis.fetch = normalFetch;
         }
       } finally {
         globalThis.fetch = originalFetch;
