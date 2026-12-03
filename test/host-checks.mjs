@@ -238,6 +238,88 @@ export async function runHostChecks({ check, equal }) {
     const unsupported = call(routes, "/dsh-approval-reason-dock/log", "?sessionId=session-v3");
     equal("unsupported session versions degrade", unsupported.body.unsupported, true);
     equal("unsupported sessions report the version", unsupported.body.version, 3);
+
+    // --- self-update -----------------------------------------------------
+    {
+      const buildTar = (entries) => {
+        const blocks = [];
+        for (const [name, text] of Object.entries(entries)) {
+          const data = Buffer.from(text);
+          const header = Buffer.alloc(512);
+          header.write(name, 0, 100, "utf8");
+          header.write("0000644\0", 100, 8, "ascii");
+          header.write("0000000\0", 108, 8, "ascii");
+          header.write("0000000\0", 116, 8, "ascii");
+          header.write(data.length.toString(8).padStart(11, "0") + "\0", 124, 12, "ascii");
+          header.write("00000000000\0", 136, 12, "ascii");
+          header[156] = 48;
+          header.write("ustar\0", 257, 6, "ascii");
+          header.write("00", 263, 2, "ascii");
+          let sum = 0;
+          for (const byte of header) sum += byte;
+          header.write(sum.toString(8).padStart(6, "0") + "\0 ", 148, 8, "ascii");
+          blocks.push(header, data, Buffer.alloc((512 - (data.length % 512)) % 512));
+        }
+        blocks.push(Buffer.alloc(1024));
+        return zlib.gzipSync(Buffer.concat(blocks));
+      };
+
+      const manifest = (version) => JSON.stringify({ name: "dsh-approval-reason-dock", version });
+      const tarball = buildTar({
+        "package/package.json": manifest("9.9.9"),
+        "package/index.js": "// index 9.9.9",
+        "package/client.js": "// client 9.9.9",
+        "package/cordis.patch.yml": "- insert: []",
+      });
+
+      const pluginRoot = path.join(root, "plugin");
+      fs.mkdirSync(pluginRoot, { recursive: true });
+      fs.writeFileSync(path.join(pluginRoot, "package.json"), manifest("0.0.1"));
+      fs.writeFileSync(path.join(pluginRoot, "index.js"), "// index old");
+      fs.writeFileSync(path.join(pluginRoot, "client.js"), "// client old");
+      fs.writeFileSync(path.join(pluginRoot, "cordis.patch.yml"), "- insert: [old]");
+
+      const parsed = internals.untarGz(tarball);
+      equal("untar reads every packed file", parsed.size, 4);
+      check("untar strips the package prefix", parsed.has("package/client.js"));
+      equal("version compare treats newer as newer", internals.isNewerVersion("0.4.3", "0.4.2"), true);
+      equal("version compare rejects equal", internals.isNewerVersion("0.4.2", "0.4.2"), false);
+
+      const originalFetch = globalThis.fetch;
+      const tarUrl = "https://registry.npmjs.org/dsh-approval-reason-dock/-/dsh-approval-reason-dock-9.9.9.tgz";
+      globalThis.fetch = async (url) => {
+        if (String(url).endsWith("/latest")) {
+          return { ok: true, json: async () => ({ version: "9.9.9", dist: { tarball: tarUrl } }) };
+        }
+        return { ok: true, arrayBuffer: async () => tarball.buffer.slice(tarball.byteOffset, tarball.byteOffset + tarball.byteLength) };
+      };
+      try {
+        const installed = await internals.installUpdate("9.9.9", pluginRoot);
+        equal("update rewrites the client", fs.readFileSync(path.join(pluginRoot, "client.js"), "utf8"), "// client 9.9.9");
+        check("update keeps a backup copy", fs.existsSync(installed.backup));
+        equal("update asks for a restart", installed.restartRequired, true);
+
+        // A failing copy step must restore the previous files.
+        fs.writeFileSync(path.join(pluginRoot, "client.js"), "// client old");
+        const realWriteFile = fs.writeFileSync;
+        fs.writeFileSync = (target, data, ...rest) => {
+          if (String(target).endsWith("index.js")) throw new Error("disk full");
+          return realWriteFile(target, data, ...rest);
+        };
+        let failed = false;
+        try {
+          await internals.installUpdate("9.9.9", pluginRoot);
+        } catch {
+          failed = true;
+        } finally {
+          fs.writeFileSync = realWriteFile;
+        }
+        equal("a failed update throws", failed, true);
+        equal("a failed update restores the old files", fs.readFileSync(path.join(pluginRoot, "client.js"), "utf8"), "// client old");
+      } finally {
+        globalThis.fetch = originalFetch;
+      }
+    }
   } finally {
     if (previousHome === undefined) delete process.env.DSH_HOME;
     else process.env.DSH_HOME = previousHome;

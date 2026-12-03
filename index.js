@@ -1,10 +1,12 @@
 /**
- * Host half of dsh-approval-reason-dock (0.4.0).
+ * Host half of dsh-approval-reason-dock (0.4.3).
  *
- * Read-only. Registers a few same-origin GET routes that decode this machine's
+ * Mostly read-only. Registers same-origin GET routes that decode this machine's
  * session logs (`$DSH_HOME/sessions/<workspace>/<session>/session.v4.jsonl.zstd`)
- * into approval log entries for the settings panel. Nothing is written to disk,
- * nothing is scanned in the background, and every route reuses DSH's own browser
+ * into approval log entries for the settings panel, plus one authenticated
+ * `POST /update` route that installs a newer published version of this plugin
+ * (download → verify → backup → copy, restoring the backup on failure). Nothing
+ * is scanned in the background, and every route reuses DSH's own browser
  * authentication (`connection.requestRejection`).
  *
  * The browser half (`./client`) owns the UI and stays fully functional when the
@@ -15,6 +17,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import zlib from "node:zlib";
+import { fileURLToPath } from "node:url";
 
 const PREFIX = "/dsh-approval-reason-dock";
 const MAGIC = Buffer.from([0x28, 0xb5, 0x2f, 0xfd]);
@@ -684,6 +687,147 @@ function projectTreeNode(entry) {
   };
 }
 
+/* ------------------------------------------------------------------ update */
+
+const PLUGIN_NAME = "dsh-approval-reason-dock";
+const REGISTRY_LATEST = `https://registry.npmjs.org/${PLUGIN_NAME}/latest`;
+const TARBALL_LIMIT = 8 * 1024 * 1024;
+const PLUGIN_ROOT = path.dirname(fileURLToPath(import.meta.url));
+
+/** Installed version, read from the plugin's own manifest. */
+function pluginVersion() {
+  try {
+    const manifest = JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, "package.json"), "utf8"));
+    return typeof manifest.version === "string" ? manifest.version : "0.0.0";
+  } catch {
+    return "0.0.0";
+  }
+}
+
+function versionParts(value) {
+  const main = String(value).split("-")[0];
+  return main.split(".").map((part) => Number.parseInt(part, 10) || 0);
+}
+
+/** Numeric semver comparison (prerelease tags ignored); true when a > b. */
+function isNewerVersion(candidate, current) {
+  const left = versionParts(candidate);
+  const right = versionParts(current);
+  for (let index = 0; index < 3; index += 1) {
+    if (left[index] > right[index]) return true;
+    if (left[index] < right[index]) return false;
+  }
+  return false;
+}
+
+/** Minimal ustar reader for npm tarballs: regular files only, pax paths honoured. */function untarGz(buffer) {
+  const tar = zlib.gunzipSync(buffer);
+  const files = new Map();
+  let offset = 0;
+  let pendingPath = null;
+  while (offset + 512 <= tar.length) {
+    const header = tar.subarray(offset, offset + 512);
+    if (header.every((byte) => byte === 0)) break;
+    const rawName = header.subarray(0, 100).toString("utf8").replace(/\0.*$/, "");
+    const prefix = header.subarray(345, 500).toString("utf8").replace(/\0.*$/, "");
+    const name = rawName === "" ? "" : prefix === "" ? rawName : `${prefix}/${rawName}`;
+    const sizeField = header.subarray(124, 136).toString("ascii").replace(/\0.*$/, "").trim();
+    const size = Number.parseInt(sizeField === "" ? "0" : sizeField, 8);
+    const type = String.fromCharCode(header[156] === 0 ? 48 : header[156]);
+    const dataStart = offset + 512;
+    const dataEnd = dataStart + (Number.isFinite(size) && size > 0 ? size : 0);
+    if (!Number.isFinite(size) || size < 0 || dataEnd > tar.length) break;
+    if (type === "x" || type === "g") {
+      const text = tar.subarray(dataStart, dataEnd).toString("utf8");
+      const match = /(?:^|\n)\d+ path=([^\n]+)/.exec(text);
+      if (match !== null && type === "x") pendingPath = match[1];
+    } else if (type === "0" || type === "7") {
+      const target = pendingPath !== null ? pendingPath : name;
+      if (target !== "" && !target.endsWith("/")) files.set(target, Buffer.from(tar.subarray(dataStart, dataEnd)));
+    }
+    pendingPath = null;
+    offset = dataStart + Math.ceil((Number.isFinite(size) && size > 0 ? size : 0) / 512) * 512;
+  }
+  return files;
+}
+
+function readRequestBody(req, limit) {
+  return new Promise((resolve, reject) => {
+    const chunks = [];
+    let size = 0;
+    req.on("data", (chunk) => {
+      size += chunk.length;
+      if (size > limit) {
+        reject(new Error("body-too-large"));
+        try {
+          req.destroy();
+        } catch {
+          /* already closing */
+        }
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on("end", () => resolve(Buffer.concat(chunks)));
+    req.on("error", reject);
+  });
+}
+
+/**
+ * Download one published version and copy it over the installed plugin files.
+ * The current files are backed up first and restored when the copy throws.
+ * @param targetVersion - exact version to install; must be the registry's latest.
+ * @param root - plugin directory (tests pass a temp copy).
+ */
+async function installUpdate(targetVersion, root = PLUGIN_ROOT) {
+  if (typeof fetch !== "function") throw new Error("fetch-unavailable");
+  if (typeof targetVersion !== "string" || !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(targetVersion)) throw new Error("invalid-version");
+  const installed = pluginVersion();
+  if (!isNewerVersion(targetVersion, installed)) throw new Error("not-newer");
+  const latestResponse = await fetch(REGISTRY_LATEST, { headers: { accept: "application/json" } });
+  if (latestResponse.ok !== true) throw new Error(`registry-${latestResponse.status}`);
+  const latest = await latestResponse.json();
+  if (latest === null || typeof latest !== "object" || latest.version !== targetVersion) throw new Error("version-not-latest");
+  const tarballUrl = latest.dist !== undefined && latest.dist !== null && typeof latest.dist.tarball === "string" ? latest.dist.tarball : "";
+  if (!tarballUrl.startsWith(`https://registry.npmjs.org/${PLUGIN_NAME}/-/`)) throw new Error("invalid-tarball-url");
+  const tarballResponse = await fetch(tarballUrl);
+  if (tarballResponse.ok !== true) throw new Error(`download-${tarballResponse.status}`);
+  const buffer = Buffer.from(await tarballResponse.arrayBuffer());
+  if (buffer.length > TARBALL_LIMIT) throw new Error("tarball-too-large");
+  const files = untarGz(buffer);
+  const manifestRaw = files.get("package/package.json");
+  if (manifestRaw === undefined) throw new Error("missing-manifest");
+  const manifest = JSON.parse(manifestRaw.toString("utf8"));
+  if (manifest.version !== targetVersion) throw new Error("manifest-version-mismatch");
+  for (const required of ["package/index.js", "package/client.js", "package/cordis.patch.yml"]) {
+    if (!files.has(required)) throw new Error(`missing-${required.slice("package/".length)}`);
+  }
+  const stamp = new Date().toISOString().replace(/[:.]/g, "-");
+  const backup = `${root}.bak-update-${stamp}`;
+  fs.cpSync(root, backup, { recursive: true });
+  const written = [];
+  try {
+    for (const [name, data] of files) {
+      if (!name.startsWith("package/")) continue;
+      const relative = name.slice("package/".length);
+      if (relative === "" || relative.includes("..") || relative.startsWith("/") || relative.startsWith("\\")) continue;
+      const target = path.join(root, relative);
+      fs.mkdirSync(path.dirname(target), { recursive: true });
+      fs.writeFileSync(target, data);
+      written.push(relative);
+    }
+    if (!written.includes("client.js") || !written.includes("index.js")) throw new Error("incomplete-update");
+  } catch (error) {
+    try {
+      fs.cpSync(backup, root, { recursive: true, force: true });
+    } catch {
+      /* the backup stays on disk either way */
+    }
+    throw error;
+  }
+  return { version: targetVersion, backup, files: written.length, restartRequired: true };
+}
+
 /* ------------------------------------------------------------------- http */
 
 function finish(res, code, body) {
@@ -876,6 +1020,31 @@ export function apply(ctx) {
           ];
         }),
       );
+
+      // Self-update: download one published version and copy it over this plugin's
+      // files. POST only, browser-auth only, and every step is backed by a full copy
+      // of the current files that is restored when anything throws.
+      registerRoute(host, `${PREFIX}/update`, (req, res) => {
+        void (async () => {
+          try {
+            if (req.method !== "POST") return finish(res, 405, { error: "method-not-allowed" });
+            const rejection = reject(req);
+            if (rejection !== undefined) return finish(res, rejection, { error: rejection === 401 ? "unauthorized" : "forbidden" });
+            const raw = await readRequestBody(req, 4096);
+            let body;
+            try {
+              body = JSON.parse(raw.toString("utf8"));
+            } catch {
+              return finish(res, 400, { error: "invalid-json" });
+            }
+            const version = body !== null && typeof body === "object" && typeof body.version === "string" ? body.version : "";
+            const result = await installUpdate(version);
+            finish(res, 200, { ok: true, ...result });
+          } catch (error) {
+            finish(res, 500, { ok: false, error: String(error?.message ?? error) });
+          }
+        })();
+      });
     });
   } catch (error) {
     console.warn("[dsh-approval-reason-dock] host half failed to initialise:", error);
@@ -898,4 +1067,8 @@ export const __internals = {
   resetCache,
   projectEntry,
   projectTreeNode,
+  untarGz,
+  isNewerVersion,
+  installUpdate,
+  pluginVersion,
 };

@@ -119,13 +119,14 @@ Risks:
 
 Default: **off**.
 
-- On: opening the settings section asks the npm registry for this package's latest version (`https://registry.npmjs.org/dsh-approval-reason-dock/latest` — the package name only), compares it with the bundled version, and shows the update command `dsh plugin --profile web add dsh-approval-reason-dock@latest` when a newer version exists. Automatic checks reuse a result for one hour and fail silently; **Check now** always rechecks and shows the error if the check fails.
+- On: the client asks the npm registry for this package's latest version (`https://registry.npmjs.org/dsh-approval-reason-dock/latest` — the package name only) once at load and then every six hours, compares it with the bundled version, shows a small overlay notice when a newer version exists and an **Update now** button in the settings section. Automatic checks reuse a result for one hour and fail silently; **Check now** always rechecks and shows the error if the check fails.
+- On **Update now**: the host half downloads that exact published tarball from npm, verifies its manifest and required files, copies the current plugin files to `<plugin>.bak-update-<timestamp>`, then overwrites them; anything that fails during the copy restores the backup. A full DSH restart applies the new version.
 - Off: no network check at all (default).
-- It never installs, writes files or restarts DSH.
+- The check never installs anything by itself; only the explicit **Update now** click writes files.
 
 Risks:
 
-- On: opening this settings section queries the npm registry for this package's latest version (package name only).
+- On: queries the npm registry for this package's latest version (package name only); **Update now** additionally downloads the published tarball and rewrites this plugin's own files (with a backup kept next to the plugin directory).
 - Off: no network check at all (default).
 
 The 0.2.0 switches and delivered notices default to on; the local approval log, the complete approval log and update checks default to off. Stored in this browser (clearing site data restores the defaults).
@@ -134,7 +135,7 @@ The 0.2.0 switches and delivered notices default to on; the local approval log, 
 
 This is the plugin's core selling point: it **adds a layer; it does not change DSH's security architecture**.
 
-- **The host half is read-only.** `index.js` registers a few read-only GET routes in memory (`/sessions`, `/log`, `/tree`, `/detail`, `/stat`) that decode this machine's session logs on demand. No writes, no listeners, no background scan, and every request reuses DSH's browser authentication. The client does not call them while *Complete approval log* is off.
+- **The host half is read-only by default.** `index.js` registers a few read-only GET routes in memory (`/sessions`, `/log`, `/tree`, `/detail`, `/stat`) that decode this machine's session logs on demand. No listeners, no background scan, and every request reuses DSH's browser authentication. The client does not call them while *Complete approval log* is off. The only write is 0.4.3's `POST /update`: it runs once per **Update now** click (download → verify → backup → copy) and restores the backup on failure.
 - **Local by default.** Delivered notices are memory-only, the approval log is written to this browser's `localStorage` only (off by default, export explicit), and the update check reads only npm registry metadata and never installs.
 - **The built-in approval card is never replaced or edited.** The approval protocol, audit events, sandbox policy and permission checks stay exactly as shipped. The plugin only reads pending-approval metadata, calls the same `answer()` the built-in card calls (`allowed-once` / `rejected`), and delivers the note through the normal session prompt path.
 - **The plugin never widens authorization.** The allow confirmation spells this out: allowing runs the tool call exactly as the built-in card would; the note is a hint to the model, not an extra permission. The plugin cannot grant anything beyond the approval being answered.
@@ -225,7 +226,7 @@ Remove the `dsh-approval-reason-dock` entry from `dsh.profile.bundles` (or use P
 node test/harness.mjs
 ```
 
-`node test/harness.mjs` runs 619 checks (58 of them host-side: zstd fixtures, paging, bad frames, non-v4 degradation, path traversal, authentication, caching and session titles; Node 20 without zstd skips that group): it verifies the manifest/packaging shape, loads the real `client.js` factory, and drives the approval flows against a fake React/Cordis/slot environment — allow/reject with and without notes, note delivery before the answer, the steer→queue fallback, the allow confirmation view (cancel, `Esc`, `Enter`, repeated clicks), the delivery-failure blocking path, the settings store and settings section (defaults, persistence, toggles, the seven-field schema and its 0.2.0 migration), the allow behavior matrix under both switches, the delivered-notice queue (steer/queue copy, two-notice cap, timer restart), the local approval-log store (caps, merge, filters, export, corrupt storage), the update checker and semver comparison, already-settled approvals, and the i18n/panel rendering. Component interactions render through `react-test-renderer` (dev-only). `npm run pack:check` verifies the published file list.
+`node test/harness.mjs` runs 628 checks (58 of them host-side: zstd fixtures, paging, bad frames, non-v4 degradation, path traversal, authentication, caching and session titles; Node 20 without zstd skips that group): it verifies the manifest/packaging shape, loads the real `client.js` factory, and drives the approval flows against a fake React/Cordis/slot environment — allow/reject with and without notes, note delivery before the answer, the steer→queue fallback, the allow confirmation view (cancel, `Esc`, `Enter`, repeated clicks), the delivery-failure blocking path, the settings store and settings section (defaults, persistence, toggles, the seven-field schema and its 0.2.0 migration), the allow behavior matrix under both switches, the delivered-notice queue (steer/queue copy, two-notice cap, timer restart), the local approval-log store (caps, merge, filters, export, corrupt storage), the update checker and semver comparison, already-settled approvals, and the i18n/panel rendering. Component interactions render through `react-test-renderer` (dev-only). `npm run pack:check` verifies the published file list.
 
 Repository layout:
 

@@ -4,6 +4,29 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.3] - 2026-12-03
+
+### Added
+
+- **Background update check and one-click self-update.** While *Check for updates*
+  is on, the client asks the registry once at load and then every six hours; a new
+  version shows as a small overlay notice and as an **Update now** button next to
+  the manual check. Clicking it POSTs `/dsh-approval-reason-dock/update`, and the
+  host half downloads that exact published version from npm, verifies the tarball
+  manifest and required files, copies the current plugin files to a
+  `.bak-update-<timestamp>` directory first, then overwrites them. Anything that
+  fails during the copy restores the backup, so a partial update rolls back. The
+  response asks for a full DSH restart.
+
+### Changed
+
+- The host half is no longer purely read-only: it now also serves that single
+  authenticated `POST /update` route (GET routes stay read-only). The route only
+  installs the registry's *latest* version and refuses anything that is not newer
+  than the installed one, so it cannot downgrade or fetch arbitrary URLs.
+- Harness 619 → **628 checks** (tarball reader, version comparison, real
+  overwrite and rollback against a temp plugin copy).
+
 ## [0.4.2] - 2026-12-03
 
 ### Fixed

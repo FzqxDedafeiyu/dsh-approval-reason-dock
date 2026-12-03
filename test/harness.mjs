@@ -294,6 +294,12 @@ const expectedKeys = [
   "updateAvailable",
   "updateFailed",
   "updateDisabledHint",
+  "updateNow",
+  "updateInstalling",
+  "updateInstalled",
+  "updateRestartHint",
+  "updateInstallFailed",
+  "updateAvailablePill",
 ];
 equal("zh dictionary uses the 0.3.0 key set", Object.keys(internals.zh).sort(), [...expectedKeys].sort());
 equal("en dictionary uses the 0.3.0 key set", Object.keys(internals.en).sort(), [...expectedKeys].sort());

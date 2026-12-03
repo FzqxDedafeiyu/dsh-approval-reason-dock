@@ -11,7 +11,7 @@ window.__ModuleLoader__.load({
 		const MAX_REASON_CHARS = 500;
 		// 0.3.0: shown by the update checker; the harness keeps it in sync with
 		// package.json.
-		const PLUGIN_VERSION = "0.4.2";
+		const PLUGIN_VERSION = "0.4.3";
 		// Settings are persisted per browser. 0.2.0 shipped two allow-side
 		// switches; 0.3.0 adds allow-side delivered notices (on, 3 s) plus an
 		// approval log and update checks (both off).
@@ -208,6 +208,12 @@ window.__ModuleLoader__.load({
 			updateAvailable: "有新版本 {latest}（当前 {current}）。更新命令：{command}",
 			updateFailed: "检查失败：{error}",
 			updateDisabledHint: "「检查新版本」已关闭：不会联网检查。",
+			updateNow: "立即更新",
+			updateInstalling: "正在更新…",
+			updateInstalled: "已更新到 {version}。",
+			updateRestartHint: "请完全重启 DSH 生效。",
+			updateInstallFailed: "更新失败：{error}（原文件已恢复）",
+			updateAvailablePill: "有新版本 {version} · 设置页可更新",
 		};
 
 		const en = {
@@ -376,6 +382,12 @@ window.__ModuleLoader__.load({
 			updateAvailable: "New version {latest} available (current {current}). Update command: {command}",
 			updateFailed: "Check failed: {error}",
 			updateDisabledHint: "\"Check for updates\" is off: no network check.",
+			updateNow: "Update now",
+			updateInstalling: "Updating…",
+			updateInstalled: "Updated to {version}.",
+			updateRestartHint: "Restart DSH completely to apply it.",
+			updateInstallFailed: "Update failed: {error} (previous files restored)",
+			updateAvailablePill: "Version {version} is available · update in Settings",
 		};
 
 		/* --------------------------------------------------------- helpers */
@@ -1241,6 +1253,34 @@ window.__ModuleLoader__.load({
 			return value;
 		}
 
+		// 0.4.3: the update check runs in the background while its switch is on, so a
+		// new version is announced even when the settings page is closed.
+		const UPDATE_AUTO_CHECK_MS = 6 * 60 * 60 * 1000;
+		let updateNotice = null;
+		const updateNoticeListeners = new Set();
+
+		function setUpdateNotice(value) {
+			updateNotice = value === null || value === undefined ? null : value;
+			for (const listener of Array.from(updateNoticeListeners)) {
+				try {
+					listener(updateNotice);
+				} catch {
+					/* one listener must not break the others */
+				}
+			}
+		}
+
+		function useUpdateNotice() {
+			const [value, setValue] = React.useState(updateNotice);
+			React.useEffect(() => {
+				const listener = (next) => setValue(next);
+				updateNoticeListeners.add(listener);
+				setValue(updateNotice);
+				return () => updateNoticeListeners.delete(listener);
+			}, []);
+			return value;
+		}
+
 		const surface = {
 			width: "100%",
 			boxSizing: "border-box",
@@ -1515,6 +1555,26 @@ window.__ModuleLoader__.load({
 			// Settings live in a module store shared with the settings section.
 			const settings = useSettings();
 			const jumpStatus = useJumpStatus();
+			const updateNotice = useUpdateNotice();
+			// Auto check while the switch is on: once at load, then every six hours.
+			React.useEffect(() => {
+				if (settings.updateCheck !== true) {
+					setUpdateNotice(null);
+					return undefined;
+				}
+				let alive = true;
+				const run = async () => {
+					const result = await checkForUpdate(PLUGIN_VERSION);
+					if (!alive) return;
+					setUpdateNotice(result.status === "available" ? { latest: result.latest } : null);
+				};
+				void run();
+				const timer = globalThis.setInterval(() => void run(), UPDATE_AUTO_CHECK_MS);
+				return () => {
+					alive = false;
+					globalThis.clearInterval(timer);
+				};
+			}, [settings.updateCheck]);
 			const allowNote = settings.allowNote === true;
 			const confirmAllow = settings.confirmAllow === true;
 			// uiSession is the service; `.current` is the binding source for the
@@ -2044,6 +2104,15 @@ window.__ModuleLoader__.load({
 					h("div", { key: "jump-status", style: jumpStatusStyle, role: "status", "data-jump-status": "1" }, jumpStatus.text),
 				);
 			}
+			if (updateNotice !== null && updateNotice !== undefined && typeof updateNotice.latest === "string") {
+				blocks.push(
+					h(
+						"div",
+						{ key: "update-notice", style: jumpStatusStyle, role: "status", "data-update-notice": "1" },
+						t("updateAvailablePill", { version: updateNotice.latest }),
+					),
+				);
+			}
 			const logWindowNode = h(HostLogWindow, {
 				t,
 				uiSession: props.uiSession,
@@ -2119,6 +2188,19 @@ window.__ModuleLoader__.load({
 			const settings = useSettings();
 			const logEntries = useLogEntries();
 			const [logFilter, setLogFilter] = React.useState("all");
+			/** Self-update: idle → installing → installed / failed. */
+			const [installState, setInstallState] = React.useState({ kind: "idle" });
+			const installUpdate = React.useCallback(async (version) => {
+				if (typeof version !== "string" || version === "") return;
+				setInstallState({ kind: "installing", version });
+				const result = await fetchHostPost("update", { version });
+				if (result.ok === true && result.body !== undefined && result.body.ok === true) {
+					setInstallState({ kind: "installed", version: String(result.body.version ?? version), backup: result.body.backup });
+					return;
+				}
+				const error = result.body !== undefined && result.body !== null && typeof result.body.error === "string" ? result.body.error : result.error;
+				setInstallState({ kind: "failed", version, error: String(error ?? "unknown") });
+			}, []);
 			/** Local-log row whose details are open in the small dialog. */
 			const [logDetail, setLogDetail] = React.useState(undefined);
 			const [logDetailCopied, setLogDetailCopied] = React.useState(false);
@@ -2326,6 +2408,8 @@ window.__ModuleLoader__.load({
 						)
 					: null;
 
+			const availableLatest =
+				updateState.kind === "done" && updateState.result !== undefined && updateState.result.status === "available" ? updateState.result.latest : undefined;
 			const updatePanel =
 				settings.updateCheck === true
 					? h(
@@ -2339,13 +2423,29 @@ window.__ModuleLoader__.load({
 									{
 										type: "button",
 										style: settingsButtonStyle,
-										disabled: updateState.kind === "checking",
+										disabled: updateState.kind === "checking" || installState.kind === "installing",
 										onClick: () => void runCheck(true),
 									},
 									updateState.kind === "checking" ? t("updateChecking") : t("updateCheckButton"),
 								),
 								h("span", { style: settingsStatusStyle }, updateState.kind === "done" ? updateStatusText(t, updateState) : ""),
+								typeof availableLatest === "string"
+									? h(
+											"button",
+											{
+												type: "button",
+												style: settingsButtonStyle,
+												disabled: installState.kind === "installing",
+												onClick: () => void installUpdate(availableLatest),
+											},
+											installState.kind === "installing" ? t("updateInstalling") : t("updateNow"),
+										)
+									: null,
 							),
+							installState.kind === "installed"
+								? h("div", { style: settingsStatusStyle }, t("updateInstalled", { version: installState.version }) + " " + t("updateRestartHint"))
+								: null,
+							installState.kind === "failed" ? h("div", { style: settingsRiskOffStyle }, t("updateInstallFailed", { error: installState.error })) : null,
 						)
 					: h(
 							"div",
@@ -2723,6 +2823,29 @@ window.__ModuleLoader__.load({
 				}
 				if (response.status === 401 || response.status === 403) return { ok: false, error: "unauthorized", status: response.status };
 				if (!response.ok) return { ok: false, error: (body !== undefined && body !== null && typeof body.error === "string" ? body.error : "http-" + response.status), status: response.status };
+				return { ok: true, body };
+			} catch (error) {
+				return { ok: false, error: error instanceof Error ? error.message : String(error) };
+			}
+		}
+
+		async function fetchHostPost(route, payload) {
+			if (typeof globalThis.fetch !== "function") return { ok: false, error: "fetch-unavailable" };
+			try {
+				const response = await globalThis.fetch(hostUrl(route), {
+					method: "POST",
+					credentials: "same-origin",
+					headers: { "content-type": "application/json" },
+					body: JSON.stringify(payload === undefined ? {} : payload),
+				});
+				let body;
+				try {
+					body = await response.json();
+				} catch {
+					body = undefined;
+				}
+				if (response.status === 401 || response.status === 403) return { ok: false, error: "unauthorized", status: response.status };
+				if (!response.ok) return { ok: false, error: (body !== undefined && body !== null && typeof body.error === "string" ? body.error : "http-" + response.status), status: response.status, body };
 				return { ok: true, body };
 			} catch (error) {
 				return { ok: false, error: error instanceof Error ? error.message : String(error) };
