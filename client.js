@@ -11,7 +11,7 @@ window.__ModuleLoader__.load({
 		const MAX_REASON_CHARS = 500;
 		// 0.3.0: shown by the update checker; the harness keeps it in sync with
 		// package.json.
-		const PLUGIN_VERSION = "0.4.0";
+		const PLUGIN_VERSION = "0.4.1";
 		// Settings are persisted per browser. 0.2.0 shipped two allow-side
 		// switches; 0.3.0 adds allow-side delivered notices (on, 3 s) plus an
 		// approval log and update checks (both off).
@@ -406,6 +406,49 @@ window.__ModuleLoader__.load({
 			}
 		}
 
+		/** One nonce per client load: approval keys restart at 1 on every boot. */
+		const mountNonce = requestId();
+
+		/**
+		 * Deterministic, UUID-shaped request id. The host dedups prompts by request
+		 * id, so reusing one for the same (approval, note) pair turns a retry into a
+		 * no-op instead of a second injected message.
+		 */
+		function stableRequestId(seed) {
+			const text = String(seed);
+			let h1 = 0x811c9dc5;
+			let h2 = 0x01000193;
+			for (let index = 0; index < text.length; index += 1) {
+				const code = text.charCodeAt(index);
+				h1 = Math.imul(h1 ^ code, 16777619);
+				h2 = Math.imul(h2 + code, 2246822519);
+			}
+			const hex = (value) => (value >>> 0).toString(16).padStart(8, "0");
+			const raw = (hex(h1) + hex(h2) + hex(h1 ^ h2) + hex((h1 + h2) >>> 0)).slice(0, 32);
+			return raw.slice(0, 8) + "-" + raw.slice(8, 12) + "-4" + raw.slice(13, 16) + "-a" + raw.slice(17, 20) + "-" + raw.slice(20, 32);
+		}
+
+		/** approval key + note -> delivered mode, so a repeated submit re-injects nothing. */
+		const deliveredNotes = new Map();
+		/**
+		 * Pending-approval objects this panel already answered. Keyed by the host's
+		 * interaction object (not its key string: keys restart at 1 on every boot).
+		 */
+		const answeredApprovals = new WeakSet();
+
+		function rememberDeliveredNote(noteKey, mode) {
+			deliveredNotes.set(noteKey, mode);
+			while (deliveredNotes.size > 100) {
+				const oldest = deliveredNotes.keys().next().value;
+				deliveredNotes.delete(oldest);
+			}
+		}
+
+		function rememberAnsweredApproval(pending) {
+			if (pending === null || pending === undefined || typeof pending !== "object") return;
+			answeredApprovals.add(pending);
+		}
+
 		function timeZone() {
 			try {
 				return Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -572,15 +615,23 @@ window.__ModuleLoader__.load({
 		/**
 		 * Send one note (allow or reject flavour) into the running session.
 		 * Steer first so the model reads it in the next step of the current turn;
-		 * fall back to a queued message when the turn no longer accepts steering.
-		 * @returns {Promise<{mode: "steer" | "queue" | "failed", error?: string}>}
+		 * fall back to a queued message when the host rejects steering.
+		 *
+		 * Delivery is idempotent per note key: a repeated submit (double click, a
+		 * retry after an answer that raced another handler) reuses the same request
+		 * id and the cached mode, so the host's own request-id dedup applies and the
+		 * note is never injected twice.
+		 * @returns {Promise<{mode: "steer" | "queue" | "failed", error?: string, reused?: boolean}>}
 		 */
-		async function deliverReason(remote, sessionId, prefix, reason) {
+		async function deliverReason(remote, sessionId, prefix, reason, noteKey) {
 			if (remote === undefined || remote.session === undefined || typeof remote.session.prompt !== "function") {
 				return { mode: "failed", error: "remote.session.prompt unavailable" };
 			}
+			if (typeof noteKey === "string" && deliveredNotes.has(noteKey)) {
+				return { mode: deliveredNotes.get(noteKey), reused: true };
+			}
 			const base = {
-				requestId: requestId(),
+				requestId: typeof noteKey === "string" ? stableRequestId(noteKey + "|" + prefix + reason) : requestId(),
 				sessionId,
 				content: [{ type: "text", text: prefix + reason }],
 			};
@@ -590,7 +641,13 @@ window.__ModuleLoader__.load({
 			for (const mode of ["steer", "queue"]) {
 				try {
 					const result = await remote.session.prompt({ ...base, mode });
-					if (result !== undefined && result.ok === true) return { mode };
+					// Only an explicit failure means "not delivered": some versions resolve
+					// with the bare acceptance value, and treating that as failure used to
+					// send the same note a second time through the queue.
+					if (result === undefined || result === null || result.ok !== false) {
+						if (typeof noteKey === "string") rememberDeliveredNote(noteKey, mode);
+						return { mode };
+					}
 					failures.push(mode + " → " + errorText(result));
 				} catch (error) {
 					failures.push(mode + " → " + (error instanceof Error ? error.message : String(error)));
@@ -1048,10 +1105,11 @@ window.__ModuleLoader__.load({
 		 * user can retry from the still-open panel.
 		 * @returns {Promise<{answered: boolean, delivery?: {mode: string, error?: string}}>}
 		 */
-		async function answerApproval(target, remote, prefix, reason, outcome) {
+		async function answerApproval(target, remote, prefix, reason, outcome, options) {
+			const noteKey = options === undefined || options === null ? undefined : options.noteKey;
 			let delivery;
 			if (reason !== "") {
-				delivery = await deliverReason(remote, target.sessionId, prefix, reason);
+				delivery = await deliverReason(remote, target.sessionId, prefix, reason, noteKey);
 				if (delivery.mode === "failed") return { answered: false, delivery };
 			}
 			let answered = false;
@@ -1061,6 +1119,7 @@ window.__ModuleLoader__.load({
 			} catch {
 				answered = false;
 			}
+			if (answered === true) rememberAnsweredApproval(target.pending);
 			return delivery === undefined ? { answered } : { answered, delivery };
 		}
 
@@ -1624,15 +1683,20 @@ window.__ModuleLoader__.load({
 					if (busy || submittingRef.current) return;
 					const target = approval === undefined ? lastTarget.current : approval;
 					if (target === undefined) return;
+					// A second click after this approval was already answered must not
+					// deliver the note again: the host accepts a fresh request id.
+					if (target.pending !== null && target.pending !== undefined && answeredApprovals.has(target.pending)) return;
 					submittingRef.current = true;
 					answeringKey.current = target.key;
 					setBusy(true);
 					try {
 						const reason = withNote ? normalizeReason(draft) : "";
 						const prefix = outcome === "allowed-once" ? t("allowPrefix") : t("reasonPrefix");
+						// Stable per approval + outcome + text, so any repeat is a no-op.
+						const noteKey = reason === "" ? undefined : mountNonce + "|" + target.sessionId + "|" + target.key + "|" + outcome + "|" + prefix + reason;
 						let result;
 						try {
-							result = await answerApproval(target, remote, prefix, reason, outcome);
+							result = await answerApproval(target, remote, prefix, reason, outcome, { noteKey });
 						} catch {
 							result = { answered: false };
 						}
@@ -4326,6 +4390,7 @@ async function revealApproval(turn, callId) {
 			normalizeReason,
 			errorText,
 			deliverReason,
+			stableRequestId,
 			firstApproval,
 			approvalFromStatus,
 			answerApproval,

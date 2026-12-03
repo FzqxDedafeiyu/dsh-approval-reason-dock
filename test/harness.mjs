@@ -419,6 +419,27 @@ equal("prompt session", accepted.calls[0].sessionId, "session-1");
 equal("content is one text part", accepted.calls[0].content, [{ type: "text", text: "（审批拒绝理由）网络不稳" }]);
 check("prompt carries a requestId", typeof accepted.calls[0].requestId === "string" && accepted.calls[0].requestId.length > 0);
 
+// Idempotent delivery: the same note never reaches the session twice.
+const repeat = fakeRemote([{ ok: true, value: { accepted: true } }]);
+const firstRun = await internals.deliverReason(repeat, "session-1", "（审批同意说明）", "同一句话附言", "approval:7|allowed-once|同一句话附言");
+const secondRun = await internals.deliverReason(repeat, "session-1", "（审批同意说明）", "同一句话附言", "approval:7|allowed-once|同一句话附言");
+equal("a repeated note prompts the host only once", repeat.calls.length, 1);
+equal("the repeat reports the cached mode", secondRun.mode, firstRun.mode);
+check("the repeat is flagged as reused", secondRun.reused === true);
+const stableA = internals.stableRequestId("approval:7|same note");
+equal("stable request ids are deterministic", stableA, internals.stableRequestId("approval:7|same note"));
+check(
+  "stable request ids are UUID shaped",
+  /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-a[0-9a-f]{3}-[0-9a-f]{12}$/.test(stableA),
+);
+
+// Some host versions resolve with only the acceptance value; that must not
+// trigger the queue fallback (which used to inject the note a second time).
+const bare = fakeRemote([{ accepted: true }]);
+const bareResult = await internals.deliverReason(bare, "session-1", "（审批拒绝理由）", "裸接受值");
+equal("a bare acceptance value counts as delivered", bareResult.mode, "steer");
+equal("a bare acceptance never falls back to queue", bare.calls.length, 1);
+
 const queued = fakeRemote([
   { ok: false, error: { code: "session/steer-unavailable", message: "turn ended" } },
   { ok: true, value: { accepted: true } },
@@ -567,6 +588,17 @@ const answerOutcomes = (events) => events.filter((event) => event.kind === "answ
   equal("answerApproval forwards the requested outcome", answerOutcomes(events), ["rejected"]);
   equal("answerApproval precedes the answer with the note", answerKinds(events), ["prompt", "answer"]);
   equal("answerApproval reports steer delivery", result.delivery.mode, "steer");
+}
+
+// Idempotency at the decision level: answering twice with the same note must not
+// deliver it twice (the host would otherwise accept a second request id).
+{
+  const { target, events } = eventTarget("generic");
+  const remote = eventRemote({ ok: true }, events);
+  await internals.answerApproval(target, remote, "P", "重复附言", "allowed-once", { noteKey: "idem-answer-1" });
+  const second = await internals.answerApproval(target, remote, "P", "重复附言", "allowed-once", { noteKey: "idem-answer-1" });
+  equal("repeated decision prompts the host once", remote.calls.length, 1);
+  check("the repeated decision reports a reused delivery", second.delivery !== undefined && second.delivery.reused === true);
 }
 
 /* --------------------------------------------------------------- render */

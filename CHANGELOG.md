@@ -4,6 +4,20 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.1] - 2026-12-03
+
+### Fixed
+
+- **An approval note can no longer be injected twice.** Delivery is now
+  idempotent per approval and note: the request id is derived from the client
+  mount, session, approval key, outcome and note text (so the host's own
+  request-id dedup applies), a delivered note is cached in memory, and an
+  approval object that was already answered is ignored. A note is also only
+  re-sent through the queue when the host *explicitly* rejects steering — a bare
+  acceptance value used to be misread as a failure and produced a second queued
+  copy. Regression tests cover repeated delivery, bare acceptance and a repeated
+  decision (harness 605 → **614 checks**).
+
 ## [0.4.0] - 2026-11-26
 
 ### Added
