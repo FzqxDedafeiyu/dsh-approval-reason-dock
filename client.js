@@ -11,7 +11,7 @@ window.__ModuleLoader__.load({
 		const MAX_REASON_CHARS = 500;
 		// 0.3.0: shown by the update checker; the harness keeps it in sync with
 		// package.json.
-		const PLUGIN_VERSION = "0.4.3";
+		const PLUGIN_VERSION = "0.4.4";
 		// Settings are persisted per browser. 0.2.0 shipped two allow-side
 		// switches; 0.3.0 adds allow-side delivered notices (on, 3 s) plus an
 		// approval log and update checks (both off).
@@ -213,6 +213,7 @@ window.__ModuleLoader__.load({
 			updateInstalled: "已更新到 {version}。",
 			updateRestartHint: "请完全重启 DSH 生效。",
 			updateInstallFailed: "更新失败：{error}（原文件已恢复）",
+			updateInstallFailedNoRollback: "更新失败：{error}；未能完整回滚，备份在插件目录旁的 .bak-update-* 里",
 			updateAvailablePill: "有新版本 {version} · 设置页可更新",
 		};
 
@@ -387,6 +388,7 @@ window.__ModuleLoader__.load({
 			updateInstalled: "Updated to {version}.",
 			updateRestartHint: "Restart DSH completely to apply it.",
 			updateInstallFailed: "Update failed: {error} (previous files restored)",
+			updateInstallFailedNoRollback: "Update failed: {error}; the rollback was incomplete — the backup is next to the plugin directory",
 			updateAvailablePill: "Version {version} is available · update in Settings",
 		};
 
@@ -2199,7 +2201,8 @@ window.__ModuleLoader__.load({
 					return;
 				}
 				const error = result.body !== undefined && result.body !== null && typeof result.body.error === "string" ? result.body.error : result.error;
-				setInstallState({ kind: "failed", version, error: String(error ?? "unknown") });
+				const rolledBack = result.body !== undefined && result.body !== null && result.body.rolledBack === true;
+				setInstallState({ kind: "failed", version, error: String(error ?? "unknown"), rolledBack });
 			}, []);
 			/** Local-log row whose details are open in the small dialog. */
 			const [logDetail, setLogDetail] = React.useState(undefined);
@@ -2445,7 +2448,15 @@ window.__ModuleLoader__.load({
 							installState.kind === "installed"
 								? h("div", { style: settingsStatusStyle }, t("updateInstalled", { version: installState.version }) + " " + t("updateRestartHint"))
 								: null,
-							installState.kind === "failed" ? h("div", { style: settingsRiskOffStyle }, t("updateInstallFailed", { error: installState.error })) : null,
+							installState.kind === "failed"
+								? h(
+										"div",
+										{ style: settingsRiskOffStyle },
+										installState.rolledBack === true
+											? t("updateInstallFailed", { error: installState.error })
+											: t("updateInstallFailedNoRollback", { error: installState.error }),
+									)
+								: null,
 						)
 					: h(
 							"div",

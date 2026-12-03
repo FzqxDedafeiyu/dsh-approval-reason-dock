@@ -270,6 +270,7 @@ export async function runHostChecks({ check, equal }) {
         "package/index.js": "// index 9.9.9",
         "package/client.js": "// client 9.9.9",
         "package/cordis.patch.yml": "- insert: []",
+        "package/extra/new-file.js": "// added by 9.9.9",
       });
 
       const pluginRoot = path.join(root, "plugin");
@@ -280,7 +281,7 @@ export async function runHostChecks({ check, equal }) {
       fs.writeFileSync(path.join(pluginRoot, "cordis.patch.yml"), "- insert: [old]");
 
       const parsed = internals.untarGz(tarball);
-      equal("untar reads every packed file", parsed.size, 4);
+      equal("untar reads every packed file", parsed.size, 5);
       check("untar strips the package prefix", parsed.has("package/client.js"));
       equal("version compare treats newer as newer", internals.isNewerVersion("0.4.3", "0.4.2"), true);
       equal("version compare rejects equal", internals.isNewerVersion("0.4.2", "0.4.2"), false);
@@ -294,28 +295,58 @@ export async function runHostChecks({ check, equal }) {
         return { ok: true, arrayBuffer: async () => tarball.buffer.slice(tarball.byteOffset, tarball.byteOffset + tarball.byteLength) };
       };
       try {
-        const installed = await internals.installUpdate("9.9.9", pluginRoot);
-        equal("update rewrites the client", fs.readFileSync(path.join(pluginRoot, "client.js"), "utf8"), "// client 9.9.9");
+        const successRoot = path.join(root, "plugin");
+        fs.mkdirSync(successRoot, { recursive: true });
+        fs.writeFileSync(path.join(successRoot, "package.json"), manifest("0.0.1"));
+        fs.writeFileSync(path.join(successRoot, "index.js"), "// index old");
+        fs.writeFileSync(path.join(successRoot, "client.js"), "// client old");
+        fs.writeFileSync(path.join(successRoot, "cordis.patch.yml"), "- insert: [old]");
+        const installed = await internals.installUpdate("9.9.9", successRoot);
+        equal("update rewrites the client", fs.readFileSync(path.join(successRoot, "client.js"), "utf8"), "// client 9.9.9");
         check("update keeps a backup copy", fs.existsSync(installed.backup));
         equal("update asks for a restart", installed.restartRequired, true);
+        check("update adds the new version's extra file", fs.existsSync(path.join(successRoot, "extra", "new-file.js")));
 
-        // A failing copy step must restore the previous files.
-        fs.writeFileSync(path.join(pluginRoot, "client.js"), "// client old");
+        // A failing copy step must restore the *exact* previous tree: old files back,
+        // files the new version added gone.
+        const failRoot = path.join(root, "plugin-fail");
+        fs.mkdirSync(failRoot, { recursive: true });
+        fs.writeFileSync(path.join(failRoot, "package.json"), manifest("0.0.1"));
+        fs.writeFileSync(path.join(failRoot, "index.js"), "// index old");
+        fs.writeFileSync(path.join(failRoot, "client.js"), "// client old");
+        fs.writeFileSync(path.join(failRoot, "cordis.patch.yml"), "- insert: [old]");
+        const before = fs.readdirSync(failRoot).sort();
         const realWriteFile = fs.writeFileSync;
         fs.writeFileSync = (target, data, ...rest) => {
           if (String(target).endsWith("index.js")) throw new Error("disk full");
           return realWriteFile(target, data, ...rest);
         };
-        let failed = false;
+        let failure;
         try {
-          await internals.installUpdate("9.9.9", pluginRoot);
-        } catch {
-          failed = true;
+          await internals.installUpdate("9.9.9", failRoot);
+        } catch (error) {
+          failure = error;
         } finally {
           fs.writeFileSync = realWriteFile;
         }
-        equal("a failed update throws", failed, true);
-        equal("a failed update restores the old files", fs.readFileSync(path.join(pluginRoot, "client.js"), "utf8"), "// client old");
+        equal("a failed update throws", failure !== undefined, true);
+        equal("a failed update reports the rollback", failure?.rolledBack, true);
+        equal("a failed update restores the old files", fs.readFileSync(path.join(failRoot, "client.js"), "utf8"), "// client old");
+        equal("a failed update removes files the new version added", fs.existsSync(path.join(failRoot, "extra")), false);
+        equal("a failed update leaves the same top-level tree", fs.readdirSync(failRoot).sort(), before);
+
+        // Concurrent requests run one at a time; the later one re-reads the version
+        // and refuses to overwrite the install that just finished.
+        const raceRoot = path.join(root, "plugin-race");
+        fs.mkdirSync(raceRoot, { recursive: true });
+        fs.writeFileSync(path.join(raceRoot, "package.json"), manifest("0.0.1"));
+        fs.writeFileSync(path.join(raceRoot, "index.js"), "// old");
+        fs.writeFileSync(path.join(raceRoot, "client.js"), "// old");
+        fs.writeFileSync(path.join(raceRoot, "cordis.patch.yml"), "- old");
+        const settled = await Promise.allSettled([internals.enqueueUpdate("9.9.9", raceRoot), internals.enqueueUpdate("9.9.9", raceRoot)]);
+        equal("concurrent updates run one at a time", settled.filter((entry) => entry.status === "fulfilled").length, 1);
+        equal("the second concurrent update is refused", settled.filter((entry) => entry.status === "rejected").length, 1);
+        equal("concurrent requests leave the newest version installed", JSON.parse(fs.readFileSync(path.join(raceRoot, "package.json"), "utf8")).version, "9.9.9");
       } finally {
         globalThis.fetch = originalFetch;
       }

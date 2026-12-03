@@ -694,14 +694,69 @@ const REGISTRY_LATEST = `https://registry.npmjs.org/${PLUGIN_NAME}/latest`;
 const TARBALL_LIMIT = 8 * 1024 * 1024;
 const PLUGIN_ROOT = path.dirname(fileURLToPath(import.meta.url));
 
-/** Installed version, read from the plugin's own manifest. */
-function pluginVersion() {
+/** Installed version, read from a plugin manifest (defaults to this plugin). */
+function pluginVersion(root = PLUGIN_ROOT) {
   try {
-    const manifest = JSON.parse(fs.readFileSync(path.join(PLUGIN_ROOT, "package.json"), "utf8"));
+    const manifest = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
     return typeof manifest.version === "string" ? manifest.version : "0.0.0";
   } catch {
     return "0.0.0";
   }
+}
+
+/** Files and directories under `root`, so a rollback can restore the exact tree. */
+function snapshotTree(root) {
+  const files = new Set();
+  const dirs = new Set();
+  const walk = (dir, prefix) => {
+    let entries;
+    try {
+      entries = fs.readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const relative = prefix === "" ? entry.name : `${prefix}/${entry.name}`;
+      if (entry.isDirectory()) {
+        dirs.add(relative);
+        walk(path.join(dir, entry.name), relative);
+      } else {
+        files.add(relative);
+      }
+    }
+  };
+  walk(root, "");
+  return { files, dirs };
+}
+
+/**
+ * Put the plugin directory back exactly as it was: delete files (and then empty
+ * directories) the update added, then copy the backup over the rest. Returns
+ * whether the restored tree matches the snapshot.
+ */
+function restoreTree(root, backup, before) {
+  const after = snapshotTree(root);
+  for (const relative of after.files) {
+    if (!before.files.has(relative)) {
+      try {
+        fs.rmSync(path.join(root, relative), { force: true });
+      } catch {
+        /* reported by the final comparison */
+      }
+    }
+  }
+  const addedDirs = [...after.dirs].filter((dir) => !before.dirs.has(dir)).sort((left, right) => right.length - left.length);
+  for (const relative of addedDirs) {
+    try {
+      fs.rmdirSync(path.join(root, relative));
+    } catch {
+      /* not empty or already gone */
+    }
+  }
+  fs.cpSync(backup, root, { recursive: true, force: true });
+  const restored = snapshotTree(root);
+  const sameSize = restored.files.size === before.files.size && restored.dirs.size >= before.dirs.size;
+  return sameSize && [...before.files].every((file) => restored.files.has(file));
 }
 
 function versionParts(value) {
@@ -775,15 +830,15 @@ function readRequestBody(req, limit) {
 
 /**
  * Download one published version and copy it over the installed plugin files.
- * The current files are backed up first and restored when the copy throws.
+ * The current tree is snapshotted and copied to a backup first; a failure during
+ * the copy removes anything the update added and restores the backup.
  * @param targetVersion - exact version to install; must be the registry's latest.
  * @param root - plugin directory (tests pass a temp copy).
  */
 async function installUpdate(targetVersion, root = PLUGIN_ROOT) {
   if (typeof fetch !== "function") throw new Error("fetch-unavailable");
   if (typeof targetVersion !== "string" || !/^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/.test(targetVersion)) throw new Error("invalid-version");
-  const installed = pluginVersion();
-  if (!isNewerVersion(targetVersion, installed)) throw new Error("not-newer");
+  if (!isNewerVersion(targetVersion, pluginVersion(root))) throw new Error("not-newer");
   const latestResponse = await fetch(REGISTRY_LATEST, { headers: { accept: "application/json" } });
   if (latestResponse.ok !== true) throw new Error(`registry-${latestResponse.status}`);
   const latest = await latestResponse.json();
@@ -802,6 +857,10 @@ async function installUpdate(targetVersion, root = PLUGIN_ROOT) {
   for (const required of ["package/index.js", "package/client.js", "package/cordis.patch.yml"]) {
     if (!files.has(required)) throw new Error(`missing-${required.slice("package/".length)}`);
   }
+  // Re-read after the download: a slower older request must not overwrite a
+  // newer install that finished while this one was still fetching.
+  if (!isNewerVersion(targetVersion, pluginVersion(root))) throw new Error("not-newer");
+  const before = snapshotTree(root);
   const stamp = new Date().toISOString().replace(/[:.]/g, "-");
   const backup = `${root}.bak-update-${stamp}`;
   fs.cpSync(root, backup, { recursive: true });
@@ -818,14 +877,33 @@ async function installUpdate(targetVersion, root = PLUGIN_ROOT) {
     }
     if (!written.includes("client.js") || !written.includes("index.js")) throw new Error("incomplete-update");
   } catch (error) {
+    let rolledBack = false;
     try {
-      fs.cpSync(backup, root, { recursive: true, force: true });
+      rolledBack = restoreTree(root, backup, before);
     } catch {
-      /* the backup stays on disk either way */
+      rolledBack = false;
     }
-    throw error;
+    const wrapped = new Error(String(error?.message ?? error));
+    wrapped.rolledBack = rolledBack;
+    wrapped.backup = backup;
+    throw wrapped;
   }
   return { version: targetVersion, backup, files: written.length, restartRequired: true };
+}
+
+/** One install at a time: overlapping requests would race on the same directory. */
+let updateQueue = Promise.resolve();
+
+function enqueueUpdate(targetVersion, root = PLUGIN_ROOT) {
+  const next = updateQueue.then(
+    () => installUpdate(targetVersion, root),
+    () => installUpdate(targetVersion, root),
+  );
+  updateQueue = next.then(
+    () => {},
+    () => {},
+  );
+  return next;
 }
 
 /* ------------------------------------------------------------------- http */
@@ -1038,10 +1116,15 @@ export function apply(ctx) {
               return finish(res, 400, { error: "invalid-json" });
             }
             const version = body !== null && typeof body === "object" && typeof body.version === "string" ? body.version : "";
-            const result = await installUpdate(version);
+            const result = await enqueueUpdate(version);
             finish(res, 200, { ok: true, ...result });
           } catch (error) {
-            finish(res, 500, { ok: false, error: String(error?.message ?? error) });
+            finish(res, 500, {
+              ok: false,
+              error: String(error?.message ?? error),
+              rolledBack: error?.rolledBack === true,
+              backup: typeof error?.backup === "string" ? error.backup : undefined,
+            });
           }
         })();
       });
@@ -1070,5 +1153,7 @@ export const __internals = {
   untarGz,
   isNewerVersion,
   installUpdate,
+  enqueueUpdate,
+  snapshotTree,
   pluginVersion,
 };

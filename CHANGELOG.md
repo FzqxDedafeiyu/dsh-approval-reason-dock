@@ -4,6 +4,23 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.4] - 2026-12-03
+
+### Fixed
+
+- **A failed update now restores the exact previous file tree.** The old rollback
+  copied the backup back but left files that the new version had added (and their
+  directories) in place. The update now snapshots the tree, removes anything the
+  update created on failure, restores the backup, and verifies the result; the
+  response reports `rolledBack` so the UI only says "previous files restored" when
+  that is actually true (otherwise it points at the backup directory).
+- **Concurrent updates are serialized.** Two overlapping `POST /update` requests
+  could let a slower, older download overwrite a newer install. Requests now run
+  through one queue, and the installed version is re-read after the download and
+  immediately before writing, so a stale request is refused.
+- Harness 628 → **635 checks** (rollback removes added files, exact tree compare,
+  rollback flag, two concurrent installs).
+
 ## [0.4.3] - 2026-12-03
 
 ### Added
