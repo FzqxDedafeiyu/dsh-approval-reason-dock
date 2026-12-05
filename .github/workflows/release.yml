@@ -23,14 +23,11 @@ jobs:
       - run: npm ci
       - run: npm test
       - name: Publish to npm
-        if: env.NPM_TOKEN != ''
-        run: npm publish --access public --provenance
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-      - name: Explain the skipped publish
-        if: env.NPM_TOKEN == ''
         run: |
-          echo "NPM_TOKEN is not configured on this repository; skipping npm publish."
-          echo "Add a repository secret named NPM_TOKEN to publish from tags."
-    env:
-      NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+          if [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo "NPM_TOKEN is not configured; skipping npm publish."
+            exit 0
+          fi
+          npm publish --access public --provenance

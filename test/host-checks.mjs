@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 /**
  * Host-half checks for dsh-approval-reason-dock.
  *
@@ -136,6 +137,8 @@ export async function runHostChecks({ check, equal }) {
   process.env.DSH_HOME = root;
 
   try {
+    equal("a fresh install has an empty session list", internals.listSessions(10, true), { total: 0, sessions: [] });
+    equal("a fresh install has no session details", internals.findSessionFile("session-test").error, "session-not-found");
     writeLog(root, "ws-a", "session-test");
     writeLog(root, "ws-a", "session-v3", { version: 3, events: [{ type: "session", version: 3, id: "session-v3", createdAt: 900 }] });
     writeLog(root, "ws-b", "session-corrupt", { corruptTail: true });
@@ -148,6 +151,17 @@ export async function runHostChecks({ check, equal }) {
     check("findSessionFile reports the stored version", foundV3.version === 3, JSON.stringify(foundV3));
     check("findSessionFile rejects unknown ids without touching the disk", internals.findSessionFile("session-missing").error === "session-not-found");
 
+    const realFstat = fs.fstatSync;
+    let oversizeError;
+    fs.fstatSync = () => ({ isFile: () => true, size: 32 * 1024 * 1024 + 1 });
+    try {
+      internals.decodeEvents(located.file);
+    } catch (error) {
+      oversizeError = error;
+    } finally {
+      fs.fstatSync = realFstat;
+    }
+    equal("oversized logs are refused before allocating their contents", oversizeError?.message, "log-too-large");
     const decoded = internals.decodeEvents(located.file);
     equal("decodeEvents splits both frames", decoded.frames, 2);
     equal("decodeEvents parses every event", decoded.events.length, fixtureEvents().length);
@@ -197,6 +211,9 @@ export async function runHostChecks({ check, equal }) {
     /* ---- routes ---- */
     internals.resetCache();
     const routes = buildRoutes(host);
+    for (const id of [".", ".."]) {
+      equal("dot-only session IDs are invalid", call(routes, "/dsh-approval-reason-dock/log", "?sessionId=" + id).status, 400);
+    }
 
     equal("sessions route requires browser auth", call(routes, "/dsh-approval-reason-dock/sessions", "", { auth: false }).status, 401);
     equal("log route requires browser auth", call(routes, "/dsh-approval-reason-dock/log", "?sessionId=session-test", { auth: false }).status, 401);
@@ -288,11 +305,12 @@ export async function runHostChecks({ check, equal }) {
 
       const originalFetch = globalThis.fetch;
       const tarUrl = "https://registry.npmjs.org/dsh-approval-reason-dock/-/dsh-approval-reason-dock-9.9.9.tgz";
+      const integrity = "sha512-" + createHash("sha512").update(tarball).digest("base64");
       globalThis.fetch = async (url) => {
         if (String(url).endsWith("/latest")) {
-          return { ok: true, json: async () => ({ version: "9.9.9", dist: { tarball: tarUrl } }) };
+          return Response.json({ version: "9.9.9", dist: { tarball: tarUrl, integrity } });
         }
-        return { ok: true, arrayBuffer: async () => tarball.buffer.slice(tarball.byteOffset, tarball.byteOffset + tarball.byteLength) };
+        return new Response(tarball);
       };
       try {
         const successRoot = path.join(root, "plugin");
@@ -301,6 +319,33 @@ export async function runHostChecks({ check, equal }) {
         fs.writeFileSync(path.join(successRoot, "index.js"), "// index old");
         fs.writeFileSync(path.join(successRoot, "client.js"), "// client old");
         fs.writeFileSync(path.join(successRoot, "cordis.patch.yml"), "- insert: [old]");
+        const verifiedFetch = globalThis.fetch;
+        globalThis.fetch = async (url) => String(url).endsWith("/latest")
+          ? verifiedFetch(url)
+          : new Response("unexpected package bytes");
+        try {
+          const [invalid] = await Promise.allSettled([internals.installUpdate("9.9.9", successRoot)]);
+          equal("a tarball with different bytes is rejected", invalid.reason?.message, "tarball-integrity-mismatch");
+          equal("integrity failure keeps the installed version", internals.pluginVersion(successRoot), "0.0.1");
+        } finally {
+          globalThis.fetch = verifiedFetch;
+        }
+        let cancelled = false;
+        globalThis.fetch = async (url) => String(url).endsWith("/latest") ? verifiedFetch(url) : {
+          ok: true,
+          body: { getReader: () => ({
+            read: async () => ({ done: false, value: { byteLength: 8 * 1024 * 1024 + 1 } }),
+            cancel: async () => { cancelled = true; },
+            releaseLock() {},
+          }) },
+        };
+        try {
+          const [oversized] = await Promise.allSettled([internals.installUpdate("9.9.9", successRoot)]);
+          equal("oversized download is rejected while reading", oversized.reason?.message, "tarball-too-large");
+          check("oversized download cancels its body", cancelled);
+        } finally {
+          globalThis.fetch = verifiedFetch;
+        }
         const installed = await internals.installUpdate("9.9.9", successRoot);
         equal("update rewrites the client", fs.readFileSync(path.join(successRoot, "client.js"), "utf8"), "// client 9.9.9");
         check("update keeps a backup copy", fs.existsSync(installed.backup));
@@ -435,7 +480,7 @@ export async function runHostChecks({ check, equal }) {
               signal.addEventListener("abort", () => reject(signal.reason), { once: true });
               controller.abort(new DOMException("Deadline exceeded", "TimeoutError"));
             });
-            return { ok: true, json: read, arrayBuffer: read };
+            return { ok: true, body: { getReader: () => ({ read, releaseLock() {} }) } };
           };
           try {
             const [timedOut, retry] = await Promise.allSettled([

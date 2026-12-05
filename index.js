@@ -17,6 +17,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import zlib from "node:zlib";
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 
 const PREFIX = "/dsh-approval-reason-dock";
@@ -160,6 +161,7 @@ function findSessionFile(sessionId) {
   try {
     workspaces = fs.readdirSync(root, { withFileTypes: true });
   } catch (error) {
+    if (error?.code === "ENOENT") return { error: "session-not-found" };
     return { error: "sessions-root-unavailable", message: String(error?.message ?? error) };
   }
   for (const workspace of workspaces) {
@@ -203,7 +205,9 @@ function firstFrameTitle(file) {
   let fd;
   try {
     fd = fs.openSync(file, "r");
-    const size = fs.fstatSync(fd).size;
+    const stat = fs.fstatSync(fd);
+    if (!stat.isFile()) return undefined;
+    const size = stat.size;
     const length = Math.min(size, 1_000_000);
     const buffer = Buffer.alloc(length);
     fs.readSync(fd, buffer, 0, length, 0);
@@ -213,7 +217,7 @@ function firstFrameTitle(file) {
     const end = next < 0 ? buffer.length : next;
     let text;
     try {
-      text = zlib.zstdDecompressSync(buffer.subarray(0, end)).toString("utf8");
+      text = zlib.zstdDecompressSync(buffer.subarray(0, end), { maxOutputLength: LOG_FRAME_LIMIT }).toString("utf8");
     } catch {
       return undefined;
     }
@@ -242,6 +246,10 @@ function firstFrameTitle(file) {
 }
 
 const SCAN_CAP = 240;
+const LOG_INPUT_LIMIT = 32 * 1024 * 1024;
+const LOG_OUTPUT_LIMIT = 64 * 1024 * 1024;
+const LOG_FRAME_LIMIT = 8 * 1024 * 1024;
+const LOG_SCAN_TIME_MS = 500;
 const scanCache = new Map();
 
 /** Approval count + title for one session, cached by file stamp. */
@@ -272,7 +280,14 @@ function scanSession(candidate) {
 function listSessions(limit, approvalsOnly) {
   const root = sessionsRoot();
   const out = [];
-  for (const workspace of fs.readdirSync(root, { withFileTypes: true })) {
+  let workspaces;
+  try {
+    workspaces = fs.readdirSync(root, { withFileTypes: true });
+  } catch (error) {
+    if (error?.code === "ENOENT") return { total: 0, sessions: [] };
+    throw error;
+  }
+  for (const workspace of workspaces) {
     if (!workspace.isDirectory()) continue;
     const workspaceDirectory = path.join(root, workspace.name);
     let entries;
@@ -323,8 +338,9 @@ function listSessions(limit, approvalsOnly) {
   }
   const sessions = [];
   let scanned = 0;
+  const deadline = Date.now() + LOG_SCAN_TIME_MS;
   for (const candidate of out) {
-    if (sessions.length >= limit || scanned >= SCAN_CAP) break;
+    if (sessions.length >= limit || scanned >= SCAN_CAP || Date.now() >= deadline) break;
     /* Script-spawned sessions (mnemon runs/tasks) never carry approvals. */
     if (candidate.id.startsWith("mnemon-")) continue;
     scanned += 1;
@@ -348,18 +364,41 @@ function listSessions(limit, approvalsOnly) {
 
 function decodeEvents(file) {
   const started = Date.now();
-  const buffer = fs.readFileSync(file);
-  const offsets = [];
-  for (let at = buffer.indexOf(MAGIC); at >= 0; at = buffer.indexOf(MAGIC, at + 4)) offsets.push(at);
+  const fd = fs.openSync(file, "r");
+  let buffer;
+  try {
+    const stat = fs.fstatSync(fd);
+    if (!stat.isFile() || stat.size > LOG_INPUT_LIMIT) throw new Error("log-too-large");
+    buffer = Buffer.alloc(stat.size);
+    let read = 0;
+    while (read < buffer.length) {
+      const size = fs.readSync(fd, buffer, read, buffer.length - read, read);
+      if (size === 0) break;
+      read += size;
+    }
+    buffer = buffer.subarray(0, read);
+  } finally {
+    fs.closeSync(fd);
+  }
   const chunks = [];
   let badFrames = 0;
-  for (let index = 0; index < offsets.length; index++) {
-    const end = index + 1 < offsets.length ? offsets[index + 1] : buffer.length;
+  let frames = 0;
+  let outputBytes = 0;
+  for (let at = buffer.indexOf(MAGIC); at >= 0;) {
+    frames += 1;
+    if (frames > 16_384 || outputBytes >= LOG_OUTPUT_LIMIT) throw new Error("log-too-large");
+    const next = buffer.indexOf(MAGIC, at + 4);
     try {
-      chunks.push(zlib.zstdDecompressSync(buffer.subarray(offsets[index], end)));
-    } catch {
+      const chunk = zlib.zstdDecompressSync(buffer.subarray(at, next < 0 ? buffer.length : next), {
+        maxOutputLength: Math.min(LOG_FRAME_LIMIT, LOG_OUTPUT_LIMIT - outputBytes),
+      });
+      chunks.push(chunk);
+      outputBytes += chunk.length;
+    } catch (error) {
+      if (error?.code === "ERR_BUFFER_TOO_LARGE") throw new Error("log-too-large", { cause: error });
       badFrames += 1;
     }
+    at = next;
   }
   const events = [];
   let parseErrors = 0;
@@ -371,7 +410,6 @@ function decodeEvents(file) {
       parseErrors += 1;
     }
   }
-  const frames = offsets.length;
   return { events, bytes: buffer.length, frames, badFrames, parseErrors, ms: Date.now() - started };
 }
 
@@ -637,7 +675,7 @@ function loadSession(fileInfo) {
     }
     return payload;
   } catch (error) {
-    return { unsupported: true, reason: "decode-failed", message: String(error?.message ?? error) };
+    return { unsupported: true, reason: error?.message === "log-too-large" ? "log-too-large" : "decode-failed", message: String(error?.message ?? error) };
   }
 }
 
@@ -785,13 +823,15 @@ function isNewerVersion(candidate, current) {
 }
 
 /** Minimal ustar reader for npm tarballs: regular files only, pax paths honoured. */function untarGz(buffer) {
-  const tar = zlib.gunzipSync(buffer);
+  const tar = zlib.gunzipSync(buffer, { maxOutputLength: 64 * 1024 * 1024 });
+  let entries = 0;
   const files = new Map();
   let offset = 0;
   let pendingPath = null;
   while (offset + 512 <= tar.length) {
     const header = tar.subarray(offset, offset + 512);
     if (header.every((byte) => byte === 0)) break;
+    if (++entries > 2048) throw new Error("too-many-tar-entries");
     const rawName = header.subarray(0, 100).toString("utf8").replace(/\0.*$/, "");
     const prefix = header.subarray(345, 500).toString("utf8").replace(/\0.*$/, "");
     const name = rawName === "" ? "" : prefix === "" ? rawName : `${prefix}/${rawName}`;
@@ -813,6 +853,27 @@ function isNewerVersion(candidate, current) {
     offset = dataStart + Math.ceil((Number.isFinite(size) && size > 0 ? size : 0) / 512) * 512;
   }
   return files;
+}
+
+async function readDownload(response, limit, errorCode) {
+  if (response.body === null) throw new Error("download-empty");
+  const reader = response.body.getReader();
+  const chunks = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) return Buffer.concat(chunks, size);
+      size += value.byteLength;
+      if (size > limit) {
+        void reader.cancel().catch(() => {});
+        throw new Error(errorCode);
+      }
+      chunks.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
 }
 
 function readRequestBody(req, limit) {
@@ -853,22 +914,25 @@ async function installUpdate(targetVersion, root = PLUGIN_ROOT) {
   try {
     const latestResponse = await fetch(REGISTRY_LATEST, { headers: { accept: "application/json" }, signal });
     if (latestResponse.ok !== true) throw new Error(`registry-${latestResponse.status}`);
-    const latest = await latestResponse.json();
+    const latest = JSON.parse(await readDownload(latestResponse, 1024 * 1024, "registry-response-too-large"));
     if (latest === null || typeof latest !== "object" || latest.version !== targetVersion) throw new Error("version-not-latest");
     const tarballUrl = latest.dist !== undefined && latest.dist !== null && typeof latest.dist.tarball === "string" ? latest.dist.tarball : "";
     if (!tarballUrl.startsWith(`https://registry.npmjs.org/${PLUGIN_NAME}/-/`)) throw new Error("invalid-tarball-url");
-    const tarballResponse = await fetch(tarballUrl, { signal });
+    const integrity = /^sha512-([A-Za-z0-9+/]{86}==)$/.exec(latest.dist?.integrity ?? "");
+    if (integrity === null) throw new Error("invalid-tarball-integrity");
+    const tarballResponse = await fetch(tarballUrl, { signal, redirect: "error" });
     if (tarballResponse.ok !== true) throw new Error(`download-${tarballResponse.status}`);
-    buffer = Buffer.from(await tarballResponse.arrayBuffer());
+    buffer = await readDownload(tarballResponse, TARBALL_LIMIT, "tarball-too-large");
+    if (createHash("sha512").update(buffer).digest("base64") !== integrity[1]) throw new Error("tarball-integrity-mismatch");
   } catch (error) {
     if (signal.aborted) throw new Error("update-download-timeout", { cause: error });
     throw error;
   }
-  if (buffer.length > TARBALL_LIMIT) throw new Error("tarball-too-large");
   const files = untarGz(buffer);
   const manifestRaw = files.get("package/package.json");
   if (manifestRaw === undefined) throw new Error("missing-manifest");
   const manifest = JSON.parse(manifestRaw.toString("utf8"));
+  if (manifest.name !== PLUGIN_NAME) throw new Error("manifest-name-mismatch");
   if (manifest.version !== targetVersion) throw new Error("manifest-version-mismatch");
   for (const required of ["package/index.js", "package/client.js", "package/cordis.patch.yml"]) {
     if (!files.has(required)) throw new Error(`missing-${required.slice("package/".length)}`);
@@ -984,7 +1048,7 @@ export function apply(ctx) {
 
       const sessionOf = (url) => {
         const sessionId = url.searchParams.get("sessionId") ?? "";
-        if (!SESSION_ID_RE.test(sessionId) || sessionId.length > 128) return { error: [400, { error: "invalid-session-id" }] };
+        if (!SESSION_ID_RE.test(sessionId) || sessionId.length > 128 || sessionId === "." || sessionId === "..") return { error: [400, { error: "invalid-session-id" }] };
         const found = findSessionFile(sessionId);
         if (found.error !== undefined) {
           const code = found.error === "session-not-found" ? 404 : found.error === "sessions-root-unavailable" ? 500 : 404;
