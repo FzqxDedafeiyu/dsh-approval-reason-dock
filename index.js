@@ -155,6 +155,26 @@ function outcomeText(outcome) {
 
 /* ------------------------------------------------------------------ files */
 
+function selectSessionLog(directory, names) {
+  const candidates = [];
+  for (const name of names) {
+    const match = SESSION_LOG_RE.exec(name);
+    if (match !== null) candidates.push({ name, version: match[1] === undefined ? 0 : Number(match[1]) });
+  }
+  if (candidates.length === 0) return { error: "session-log-missing" };
+  candidates.sort((left, right) => right.version - left.version);
+  for (const candidate of candidates) {
+    const file = path.join(directory, candidate.name);
+    try {
+      const stat = fs.lstatSync(file);
+      if (stat.isFile()) return { file, version: candidate.version, mtimeMs: stat.mtimeMs, size: stat.size };
+    } catch {
+      // A rotated or unreadable log can have a usable predecessor.
+    }
+  }
+  return { error: "session-log-unreadable" };
+}
+
 function findSessionFile(sessionId) {
   const root = sessionsRoot();
   let workspaces;
@@ -164,12 +184,13 @@ function findSessionFile(sessionId) {
     if (error?.code === "ENOENT") return { error: "session-not-found" };
     return { error: "sessions-root-unavailable", message: String(error?.message ?? error) };
   }
+  let failure = "session-not-found";
   for (const workspace of workspaces) {
     if (!workspace.isDirectory()) continue;
     const directory = path.join(root, workspace.name, sessionId);
     let stat;
     try {
-      stat = fs.statSync(directory);
+      stat = fs.lstatSync(directory);
     } catch {
       continue;
     }
@@ -180,24 +201,11 @@ function findSessionFile(sessionId) {
     } catch {
       continue;
     }
-    const candidates = [];
-    for (const name of names) {
-      const match = SESSION_LOG_RE.exec(name);
-      if (match === null) continue;
-      candidates.push({ name, version: match[1] === undefined ? 0 : Number(match[1]) });
-    }
-    if (candidates.length === 0) return { error: "session-log-missing" };
-    candidates.sort((left, right) => right.version - left.version);
-    const file = path.join(directory, candidates[0].name);
-    let fileStat;
-    try {
-      fileStat = fs.statSync(file);
-    } catch {
-      return { error: "session-log-unreadable" };
-    }
-    return { file, version: candidates[0].version, workspace: workspace.name, mtimeMs: fileStat.mtimeMs, size: fileStat.size };
+    const log = selectSessionLog(directory, names);
+    if (log.error === undefined) return { ...log, workspace: workspace.name };
+    if (failure === "session-not-found" || log.error === "session-log-unreadable") failure = log.error;
   }
-  return { error: "session-not-found" };
+  return { error: failure };
 }
 
 /** Title from the first log frame only: the shell writes it right after the header. */
@@ -305,21 +313,8 @@ function listSessions(limit, approvalsOnly) {
       } catch {
         continue;
       }
-      const logs = names
-        .map((name) => {
-          const match = SESSION_LOG_RE.exec(name);
-          return match === null ? undefined : { name, version: match[1] === undefined ? 0 : Number(match[1]) };
-        })
-        .filter((candidate) => candidate !== undefined)
-        .sort((left, right) => right.version - left.version);
-      if (logs.length === 0) continue;
-      let stat;
-      try {
-        stat = fs.statSync(path.join(directory, logs[0].name));
-      } catch {
-        continue;
-      }
-      out.push({ id: entry.name, workspace: workspace.name, mtimeMs: stat.mtimeMs, size: stat.size, version: logs[0].version, file: path.join(directory, logs[0].name) });
+      const log = selectSessionLog(directory, names);
+      if (log.error === undefined) out.push({ ...log, id: entry.name, workspace: workspace.name });
     }
   }
   out.sort((left, right) => right.mtimeMs - left.mtimeMs);
@@ -994,11 +989,26 @@ function finish(res, code, body) {
     res.writeHead(code, {
       "content-type": "application/json; charset=utf-8",
       "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
       "content-length": Buffer.byteLength(text),
     });
     res.end(text);
   } catch {
     /* the response may already be gone */
+  }
+}
+
+/** Browser fetch metadata is preferred so reverse proxies can rewrite Host. */
+function isSameOriginUpdate(headers) {
+  const site = headers["sec-fetch-site"];
+  if (site !== undefined) return site === "same-origin";
+  if (typeof headers.origin !== "string" || typeof headers.host !== "string") return false;
+  try {
+    const origin = new URL(headers.origin);
+    return (origin.protocol === "https:" || origin.protocol === "http:") &&
+      origin.origin === headers.origin && origin.host === headers.host.toLowerCase();
+  } catch {
+    return false;
   }
 }
 
@@ -1188,6 +1198,11 @@ export function apply(ctx) {
             if (req.method !== "POST") return finish(res, 405, { error: "method-not-allowed" });
             const rejection = reject(req);
             if (rejection !== undefined) return finish(res, rejection, { error: rejection === 401 ? "unauthorized" : "forbidden" });
+            if (!isSameOriginUpdate(req.headers)) return finish(res, 403, { error: "cross-origin-update" });
+            const contentType = req.headers["content-type"];
+            if (typeof contentType !== "string" || contentType.split(";", 1)[0].trim().toLowerCase() !== "application/json") {
+              return finish(res, 415, { error: "update-requires-json" });
+            }
             const raw = await readRequestBody(req, 4096);
             let body;
             try {

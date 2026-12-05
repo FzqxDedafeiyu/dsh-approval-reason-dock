@@ -3238,7 +3238,7 @@ window.__ModuleLoader__.load({
 					}
 				}
 				if (clicked.length === 0) {
-					const candidates = Array.from(root.querySelectorAll('button, [role="button"], summary'));
+					const candidates = Array.from(root.querySelectorAll('details:not([open]) > summary:first-of-type'));
 					for (const candidate of candidates) {
 						if (clicked.length >= 1) break;
 						if (candidate.closest("a") !== null) continue;

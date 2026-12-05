@@ -110,11 +110,11 @@ function buildRoutes(host) {
   return routes;
 }
 
-function call(routes, pathname, query, { auth = true, method = "GET" } = {}) {
+function call(routes, pathname, query, { auth = true, method = "GET", headers = {} } = {}) {
   const handler = routes.get(pathname);
   if (handler === undefined) throw new Error(`route not registered: ${pathname}`);
   const res = makeRes();
-  handler({ method, url: `${pathname}${query ?? ""}`, headers: auth ? { "x-test-auth": "ok" } : {} }, res);
+  handler({ method, url: `${pathname}${query ?? ""}`, headers: { ...headers, ...(auth ? { "x-test-auth": "ok" } : {}) } }, res);
   let body;
   try {
     body = res.body === undefined ? undefined : JSON.parse(res.body);
@@ -142,6 +142,20 @@ export async function runHostChecks({ check, equal }) {
     writeLog(root, "ws-a", "session-test");
     writeLog(root, "ws-a", "session-v3", { version: 3, events: [{ type: "session", version: 3, id: "session-v3", createdAt: 900 }] });
     writeLog(root, "ws-b", "session-corrupt", { corruptTail: true });
+
+    fs.mkdirSync(path.join(root, "sessions", "ws-a", "session-duplicate"), { recursive: true });
+    writeLog(root, "ws-b", "session-duplicate");
+    equal("a missing log in one workspace does not hide a matching log", internals.findSessionFile("session-duplicate").workspace, "ws-b");
+    fs.rmSync(path.join(root, "sessions", "ws-b", "session-duplicate", "session.v4.jsonl.zstd"));
+
+    const linked = path.join(root, "sessions", "ws-a", "session-link");
+    fs.symlinkSync(path.join(root, "sessions", "ws-a", "session-test"), linked, "junction");
+    try {
+      equal("session lookup skips linked directories", internals.findSessionFile("session-link").error, "session-not-found");
+      check("the session list skips linked directories", !internals.listSessions(20, false).sessions.some((item) => item.id === "session-link"));
+    } finally {
+      fs.unlinkSync(linked);
+    }
 
     /* ---- pure decoding ---- */
     internals.resetCache();
@@ -211,6 +225,17 @@ export async function runHostChecks({ check, equal }) {
     /* ---- routes ---- */
     internals.resetCache();
     const routes = buildRoutes(host);
+    const updateRoute = "/dsh-approval-reason-dock/update";
+    equal("updates still require browser authentication", call(routes, updateRoute, "", { auth: false, method: "POST" }).status, 401);
+    equal("updates reject cross-origin browser requests", call(routes, updateRoute, "", {
+      method: "POST", headers: { "sec-fetch-site": "cross-site", "content-type": "application/json" },
+    }).status, 403);
+    equal("updates reject a mismatched Origin when fetch metadata is absent", call(routes, updateRoute, "", {
+      method: "POST", headers: { origin: "https://other.example", host: "dsh.example", "content-type": "application/json" },
+    }).status, 403);
+    equal("updates reject non-JSON requests even when same-origin", call(routes, updateRoute, "", {
+      method: "POST", headers: { "sec-fetch-site": "same-origin", "content-type": "text/plain" },
+    }).status, 415);
     for (const id of [".", ".."]) {
       equal("dot-only session IDs are invalid", call(routes, "/dsh-approval-reason-dock/log", "?sessionId=" + id).status, 400);
     }
