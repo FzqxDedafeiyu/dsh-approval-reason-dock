@@ -11,7 +11,7 @@ window.__ModuleLoader__.load({
 		const MAX_REASON_CHARS = 500;
 		// 0.3.0: shown by the update checker; the harness keeps it in sync with
 		// package.json.
-		const PLUGIN_VERSION = "0.4.5";
+		const PLUGIN_VERSION = "0.4.6";
 		// Settings are persisted per browser. 0.2.0 shipped two allow-side
 		// switches; 0.3.0 adds allow-side delivered notices (on, 3 s) plus an
 		// approval log and update checks (both off).
@@ -3221,7 +3221,7 @@ window.__ModuleLoader__.load({
 
 		/**
 		 * Open the tool card: prefer explicit aria-expanded controls, then fall back
-		 * to its header button so a card without disclosure attributes still opens.
+		 * to a native closed details summary. Leave unmarked buttons alone.
 		 */
 		function openDisclosures(root, limit) {
 			const clicked = [];

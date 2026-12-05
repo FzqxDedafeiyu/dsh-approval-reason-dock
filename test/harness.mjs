@@ -2288,6 +2288,22 @@ console.log("wiring");
 	act(() => panel.unmount());
 }
 
+{
+  for (const structure of ["aria", "details", "unmarked"]) {
+    const clicks = [];
+    const control = (kind) => ({ textContent: kind, closest: () => null, click: () => clicks.push(kind) });
+    const root = {
+      querySelectorAll: (selector) => {
+        if (selector === '[aria-expanded="false"]') return structure === "aria" ? [control("aria")] : [];
+        if (selector === "details:not([open]) > summary:first-of-type") return structure === "details" ? [control("details")] : [];
+        return [control("unmarked")];
+      },
+    };
+    internals.openDisclosures(root, 1);
+    equal("approval location only clicks known disclosures: " + structure, clicks, structure === "unmarked" ? [] : [structure]);
+  }
+}
+
 await runHostChecks({ check, equal });
 
 console.log("");

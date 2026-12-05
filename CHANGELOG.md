@@ -4,6 +4,16 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.6] - 2026-12-05
+
+### Fixed
+
+- Bound session-log reads and decompression, skip linked session paths, and handle a fresh installation without logs.
+- Limit update download and extraction sizes, verify the npm tarball's integrity and identity, and require same-origin JSON requests.
+- Limit approval-location clicks to recognized disclosure controls.
+- Request the GitHub Actions OIDC permission required for npm provenance, and scope the npm token to the publish step.
+- Harness 652 → **671 checks** (105 host-side).
+
 ## [0.4.5] - 2026-12-03
 
 ### Fixed
