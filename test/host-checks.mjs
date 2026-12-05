@@ -168,6 +168,19 @@ export async function runHostChecks({ check, equal }) {
       else fs.unlinkSync(linked);
     }
 
+    const workspaceTarget = path.join(root, "linked-workspace-target");
+    fs.mkdirSync(workspaceTarget);
+    fs.cpSync(path.join(root, "sessions", "ws-a", "session-test"), path.join(workspaceTarget, "session-workspace-link"), { recursive: true });
+    const workspaceLink = path.join(root, "sessions", "ws-link");
+    fs.symlinkSync(workspaceTarget, workspaceLink, process.platform === "win32" ? "junction" : "dir");
+    try {
+      equal("session lookup skips linked workspaces", internals.findSessionFile("session-workspace-link").error, "session-not-found");
+      check("the session list skips linked workspaces", !internals.listSessions(20, false).sessions.some((item) => item.workspace === "ws-link"));
+    } finally {
+      if (process.platform === "win32") fs.rmdirSync(workspaceLink);
+      else fs.unlinkSync(workspaceLink);
+    }
+
     /* ---- pure decoding ---- */
     internals.resetCache();
     const located = internals.findSessionFile("session-test");

@@ -1,6 +1,6 @@
 # 交付与维护手册（dsh-approval-reason-dock）
 
-> 版本：0.4.6 · 归档日期：2026-12-05 · 维护者：主人 / DSH 智能体
+> 版本：0.4.7 · 归档日期：2026-12-05 · 维护者：主人 / DSH 智能体
 > 这份文档记录**做了什么、放在哪、怎么改、怎么发、出问题怎么查**，供以后维护直接查阅。
 
 ## 一、项目概览
@@ -132,7 +132,7 @@ cd <repo working copy>
 npm install
 
 # 跑沙箱测试（不接触运行中的 DSH）
-npm test                 # = node test/harness.mjs，当前 671/671
+npm test                 # = node test/harness.mjs，当前 674/674
 
 # 校验发布文件清单
 npm run pack:check       # = npm pack --dry-run
@@ -140,7 +140,7 @@ npm run pack:check       # = npm pack --dry-run
 
 - 0.2.0 起组件交互测试渲染用 `react-test-renderer@^18.3.1`（devDependency）；安装时如遇 `EPERM`，把 npm 缓存指到工作区临时目录：`cmd /c npm.cmd install --save-dev react-test-renderer@^18.3.1 --cache <workspace-temp>\npm-cache --no-audit --no-fund`。
 - 0.3.0 的 460 项检查在 0.2.0 的 309 项基础上增加约 148 项：六字段默认值与旧存储迁移、ms 夹取、送达通知队列（上限 2 / 文案键 / 渲染 / 真实 timer 自动消失 / 新卡与切会话不丢 / 失败不入队）、审批日志（默认关 / asked→decided 合并 / unknown 不覆盖 + panel 决策可升级竞态 unknown / lost 检测跳过作答中的 key / 200 与 100 上限 / 导出 / 过滤 / 清空 / 损坏存储）、更新检查（semver 含 pre / stub fetch 的 available、latest、failed、http 错误 / `PLUGIN_VERSION` 与 package.json 一致）、设置区六行控件与联动。
-- 0.4.6 的 **671** 项检查（0.4.5 为 652，0.4.4 为 635，0.4.3 为 628）（0.4.2 为 619）（0.4.0 为 605；0.4.1 补 9 项：重复投递只 prompt 一次、裸接受值不回落 queue、同一决定连答两次只投递一次、确定性 requestId 形状；0.4.2 补 5 项：审批实例键、缺 key 审批、两笔同文本各自投递）在 0.3.0 的 460 项基础上继续增加：七字段设置与 `hostLog` 迁移、输入修复（组词回车不误答、跨会话草稿、Enter 换行 / Ctrl+Y 允许 / Ctrl+Enter 拒绝、确认视图 Enter/Esc、`repeat` 忽略、取消后焦点与光标回到末尾）、审批留言按时间排序与会话气泡、切回会话恢复定位（`recentJumps` 30 分钟）、右侧栏停靠页与会话清单（只列有审批、标题来自首帧）、以及 105 项宿主半检查（zstd fixture、分页、坏帧、非 v4 降级、路径穿越、鉴权、mtime 缓存与自更新）。
+- 0.4.7 的 **674** 项检查（0.4.6 为 671，0.4.5 为 652，0.4.4 为 635，0.4.3 为 628）（0.4.2 为 619）（0.4.0 为 605；0.4.1 补 9 项：重复投递只 prompt 一次、裸接受值不回落 queue、同一决定连答两次只投递一次、确定性 requestId 形状；0.4.2 补 5 项：审批实例键、缺 key 审批、两笔同文本各自投递）在 0.3.0 的 460 项基础上继续增加：七字段设置与 `hostLog` 迁移、输入修复（组词回车不误答、跨会话草稿、Enter 换行 / Ctrl+Y 允许 / Ctrl+Enter 拒绝、确认视图 Enter/Esc、`repeat` 忽略、取消后焦点与光标回到末尾）、审批留言按时间排序与会话气泡、切回会话恢复定位（`recentJumps` 30 分钟）、右侧栏停靠页与会话清单（只列有审批、标题来自首帧）、以及 108 项宿主半检查（zstd fixture、分页、坏帧、非 v4 降级、路径穿越、鉴权、mtime 缓存与自更新）。
 
 - 本机 `git` 是 **MinGit 便携版**：`%LOCALAPPDATA%\Microsoft\WinGet\Packages\Git.MinGit\cmd\git.exe`（未永久加入已运行进程的 PATH，命令里可临时前置）。
 - 本机 npm：`npm.cmd`（PowerShell 直接 `npm` 可能被执行策略拦 `npm.ps1`，用 `npm.cmd` 或 `cmd /c`）。
@@ -272,6 +272,7 @@ $git = '%LOCALAPPDATA%\Microsoft\WinGet\Packages\Git.MinGit\cmd\git.exe'
 | 2026-12-03 | 0.4.4 | 自更新回滚与并发修复（外部审查 P2×2）：失败时按快照删除新版本新增的文件/空目录再恢复备份，并用树对比确认回滚结果（接口返回 rolledBack，UI 只在真回滚时显示「原文件已恢复」）；更新请求串行化，下载后与写盘前重读已装版本，避免慢请求覆盖新装版本；新增 7 项检查（628 → 635） |
 | 2026-12-03 | 0.4.5 | 自更新下载共用 30 秒截止时间；回滚容错扫描后恢复备份，并核对目录树与核心文件内容；更新失败提示区分写入前失败、已回滚和回滚不完整；harness 652/652（宿主 89 项） |
 | 2026-12-05 | 0.4.6 | 限制日志和更新下载的资源消耗，校验 npm 包完整性与更新请求来源，收窄审批定位的展开控件，发布流程补齐 provenance 权限；harness 671/671（宿主 105 项） |
+| 2026-12-05 | 0.4.7 | 会话日志查找和列表跳过被 Windows junction 重定向的路径，补充工作区链接测试；harness 674/674（宿主 108 项） |
 
 ## 十一、参考
 

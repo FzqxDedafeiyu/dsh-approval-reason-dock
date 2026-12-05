@@ -4,6 +4,13 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.7] - 2026-12-05
+
+### Fixed
+
+- Skip session paths redirected through Windows junctions even when filesystem metadata reports them as directories.
+- Add coverage for redirected session directories and workspaces. Harness 671 → **674 checks** (108 host-side).
+
 ## [0.4.6] - 2026-12-05
 
 ### Fixed
