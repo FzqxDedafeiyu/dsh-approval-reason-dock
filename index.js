@@ -155,6 +155,12 @@ function outcomeText(outcome) {
 
 /* ------------------------------------------------------------------ files */
 
+// The sessions root is canonicalized once; descendants must resolve to their own paths.
+// Windows junctions can appear as directories in metadata.
+function isDirectSessionPath(target) {
+  return path.relative(target, fs.realpathSync.native(target)) === "";
+}
+
 function selectSessionLog(directory, names) {
   const candidates = [];
   for (const name of names) {
@@ -167,7 +173,7 @@ function selectSessionLog(directory, names) {
     const file = path.join(directory, candidate.name);
     try {
       const stat = fs.lstatSync(file);
-      if (stat.isFile()) return { file, version: candidate.version, mtimeMs: stat.mtimeMs, size: stat.size };
+      if (stat.isFile() && isDirectSessionPath(file)) return { file, version: candidate.version, mtimeMs: stat.mtimeMs, size: stat.size };
     } catch {
       // A rotated or unreadable log can have a usable predecessor.
     }
@@ -176,9 +182,10 @@ function selectSessionLog(directory, names) {
 }
 
 function findSessionFile(sessionId) {
-  const root = sessionsRoot();
+  let root;
   let workspaces;
   try {
+    root = fs.realpathSync.native(sessionsRoot());
     workspaces = fs.readdirSync(root, { withFileTypes: true });
   } catch (error) {
     if (error?.code === "ENOENT") return { error: "session-not-found" };
@@ -191,6 +198,7 @@ function findSessionFile(sessionId) {
     let stat;
     try {
       stat = fs.lstatSync(directory);
+      if (!isDirectSessionPath(directory)) continue;
     } catch {
       continue;
     }
@@ -286,10 +294,11 @@ function scanSession(candidate) {
 }
 
 function listSessions(limit, approvalsOnly) {
-  const root = sessionsRoot();
+  let root;
   const out = [];
   let workspaces;
   try {
+    root = fs.realpathSync.native(sessionsRoot());
     workspaces = fs.readdirSync(root, { withFileTypes: true });
   } catch (error) {
     if (error?.code === "ENOENT") return { total: 0, sessions: [] };
@@ -300,6 +309,7 @@ function listSessions(limit, approvalsOnly) {
     const workspaceDirectory = path.join(root, workspace.name);
     let entries;
     try {
+      if (!isDirectSessionPath(workspaceDirectory)) continue;
       entries = fs.readdirSync(workspaceDirectory, { withFileTypes: true });
     } catch {
       continue;
@@ -309,6 +319,7 @@ function listSessions(limit, approvalsOnly) {
       const directory = path.join(workspaceDirectory, entry.name);
       let names;
       try {
+        if (!isDirectSessionPath(directory)) continue;
         names = fs.readdirSync(directory);
       } catch {
         continue;

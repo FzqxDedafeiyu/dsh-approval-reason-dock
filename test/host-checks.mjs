@@ -149,12 +149,23 @@ export async function runHostChecks({ check, equal }) {
     fs.rmSync(path.join(root, "sessions", "ws-b", "session-duplicate", "session.v4.jsonl.zstd"));
 
     const linked = path.join(root, "sessions", "ws-a", "session-link");
-    fs.symlinkSync(path.join(root, "sessions", "ws-a", "session-test"), linked, "junction");
+    fs.symlinkSync(path.join(root, "sessions", "ws-a", "session-test"), linked, process.platform === "win32" ? "junction" : "dir");
     try {
       equal("session lookup skips linked directories", internals.findSessionFile("session-link").error, "session-not-found");
       check("the session list skips linked directories", !internals.listSessions(20, false).sessions.some((item) => item.id === "session-link"));
+      const realLstat = fs.lstatSync;
+      const canonicalLink = path.join(fs.realpathSync.native(path.dirname(linked)), path.basename(linked));
+      fs.lstatSync = (target, ...options) => path.relative(canonicalLink, target) === ""
+        ? fs.statSync(canonicalLink, ...options)
+        : realLstat(target, ...options);
+      try {
+        equal("canonical paths reject a junction reported as a directory", internals.findSessionFile("session-link").error, "session-not-found");
+      } finally {
+        fs.lstatSync = realLstat;
+      }
     } finally {
-      fs.unlinkSync(linked);
+      if (process.platform === "win32") fs.rmdirSync(linked);
+      else fs.unlinkSync(linked);
     }
 
     /* ---- pure decoding ---- */
