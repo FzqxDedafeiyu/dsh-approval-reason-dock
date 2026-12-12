@@ -11,7 +11,7 @@
 | 定位 | DeepSeek Harness Web 客户端的**新增层**插件：审批卡出现时提供可选的「说明」——拒绝时是理由、允许时是附言；说明先作为 steering 用户消息进入当前对话，再把审批答成 `rejected` / `allowed-once`；允许前还有一次面板内二次确认；0.3.0 起允许说明送达后给出可配置时长的「已送达」提醒（默认开、3 秒），并新增本机审批日志（默认关）与更新检查（默认关）；0.4.0 起再加「完整审批日志」——右侧栏停靠页 + 只读宿主 GET 路由，读本机会话日志（默认关，设置页共七项设置） |
 | 边界 | **不替换**内置审批卡、**不改**审批协议/审计事件、不动 `app.asar`；插件只负责送说明、**不改变授权范围**；渲染失败时静默隐藏，内置卡照常工作（fail-soft）；拒绝带理由始终可用、不受设置开关影响 |
 | 技术栈 | 纯 JavaScript（无构建链）· `shell.overlay` + `settings.section` + `sidebar.right.pane.tab` 槽 · React · `--dsw-*` 主题 token · zh/en locale · localStorage · 0.4.0 起宿主半（只读 GET 路由）+ `node:zlib` zstd · localStorage（七字段设置 + 本机审批日志） |
-| 兼容 | `engines.dsh: >=0.2.2-rc.1 <0.3.0`；**版本匹配**：DSH `0.2.1-rc.2` ↔ 插件 `0.1.0`（已验证稳定），DSH `0.2.2-rc.1` ↔ 插件 `0.1.1` / `0.1.2`（已验证），DSH `0.2.2` 线 ↔ 插件 `0.2.0`（允许并说明 + 允许二次确认）/ `0.3.0`（+ 送达提醒、本机审批日志、更新检查）/ `0.4.0`（+ 右侧栏完整审批日志，只读宿主半）；`engines.dsh` 与 `exports.inject` 未变，`dsh.client.inject` 在 0.4.0 增加 `-ui-workspace` / `-ui-sidebar-right` |
+| 兼容 | `engines.dsh: >=0.2.2-rc.1 <0.4.0`（0.4.8 起；此前为 `<0.3.0`）；**版本匹配**：DSH `0.3.0-rc.1` ↔ 插件 `0.4.8`（已验证：插槽 `shell.overlay` / `settings.section` / `sidebar.right.pane.tab`、服务 `sidebarRight` / `sidebarRightTabs` / `uiSession` / `uiWorkspace` / `remote.session`、`SessionPromptRequest` 与 `answer(outcome)` 均未变），DSH `0.2.1-rc.2` ↔ 插件 `0.1.0`（已验证稳定），DSH `0.2.2-rc.1` ↔ 插件 `0.1.1` / `0.1.2`（已验证），DSH `0.2.2` 线 ↔ 插件 `0.2.0`（允许并说明 + 允许二次确认）/ `0.3.0`（+ 送达提醒、本机审批日志、更新检查）/ `0.4.0`（+ 右侧栏完整审批日志，只读宿主半）；`engines.dsh` 与 `exports.inject` 未变，`dsh.client.inject` 在 0.4.0 增加 `-ui-workspace` / `-ui-sidebar-right` |
 
 ### 为什么要做
 
@@ -270,6 +270,7 @@ $git = '%LOCALAPPDATA%\Microsoft\WinGet\Packages\Git.MinGit\cmd\git.exe'
 | 2026-12-03 | 0.4.2 | 修复 0.4.1 投递缓存的键碰撞（外部审查 P2）：投递身份加入「审批实例 id」（由宿主 pending 对象 WeakMap 分配），两笔 key 相同/缺 key 的审批不再共用一条投递记录；新增 5 项检查（614 → 619）；npm 仍未发布，0.4.1 仅存在于 GitHub |
 | 2026-12-03 | 0.4.3 | 自动检测 + 一键自更新：开关开启时客户端加载即查一次、之后每 6 小时查 npm，浮层出「有新版本」提示；设置页「立即更新」调 POST /update，宿主下载 registry latest 的 tarball、校验 manifest/必需文件、整目录备份后覆盖，失败自动回滚；新增 9 项宿主检查（619 → 628）；宿主半不再纯只读（README/维护手册已同步） |
 | 2026-12-03 | 0.4.4 | 自更新回滚与并发修复（外部审查 P2×2）：失败时按快照删除新版本新增的文件/空目录再恢复备份，并用树对比确认回滚结果（接口返回 rolledBack，UI 只在真回滚时显示「原文件已恢复」）；更新请求串行化，下载后与写盘前重读已装版本，避免慢请求覆盖新装版本；新增 7 项检查（628 → 635） |
+| 2026-12-12 | 0.4.8 | DSH 0.3.0 兼容性验证：按升级指南 v0.2.3-alpha.1 → v0.3.0-alpha.1 逐条比对，本插件用到的插槽（shell.overlay / settings.section / sidebar.right.pane.tab）、服务（sidebarRight / sidebarRightTabs / uiSession / uiWorkspace / remote.session）、SessionPromptRequest 与 nswer(outcome) 均未变，data-conversation-scroll 仍在；ngines.dsh 由 >=0.2.2-rc.1 <0.3.0 放宽为 <0.4.0；真机（0.3.0-rc.1）宿主行 iberPhase: active、鉴权路由 401、审批带附言只投递一次；harness 674/674 不变 |
 | 2026-12-03 | 0.4.5 | 自更新下载共用 30 秒截止时间；回滚容错扫描后恢复备份，并核对目录树与核心文件内容；更新失败提示区分写入前失败、已回滚和回滚不完整；harness 652/652（宿主 89 项） |
 | 2026-12-05 | 0.4.6 | 限制日志和更新下载的资源消耗，校验 npm 包完整性与更新请求来源，收窄审批定位的展开控件，发布流程补齐 provenance 权限；harness 671/671（宿主 105 项） |
 | 2026-12-05 | 0.4.7 | 会话日志查找和列表跳过被 Windows junction 重定向的路径，补充工作区链接测试；harness 674/674（宿主 108 项） |

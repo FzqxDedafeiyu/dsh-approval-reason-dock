@@ -4,6 +4,25 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.8] - 2026-12-12
+
+### Changed
+
+- **Verified on DSH 0.3.0, and the requirement widened to match.** A compatibility
+  pass against DSH `0.3.0-rc.1` (upgrade guides `v0.2.3-alpha.1` → `v0.3.0-alpha.1`)
+  found no changed surface this plugin touches: the `shell.overlay`,
+  `settings.section` and `sidebar.right.pane.tab` slots, the `sidebarRight`,
+  `sidebarRightTabs`, `uiSession`, `uiWorkspace`, `remote` and `remote.session`
+  services, the `SessionPromptRequest` shape (`requestId`/`sessionId`/`mode`/
+  `content`/`clientTimeZone`), `pendingInteraction` and `answer(outcome)` are all
+  unchanged, and the transcript scrollport still carries `data-conversation-scroll`.
+  `engines.dsh` is now `>=0.2.2-rc.1 <0.4.0` (was `<0.3.0`), so DSH 0.3.x no longer
+  refuses the plugin.
+- Real machine: on DSH 0.3.0-rc.1 the host row reports `fiberPhase: active`, the
+  authenticated routes answer 401 without a cookie, and an approval answered with a
+  note delivered exactly once.
+- Harness stays at **674 checks** (the requirement assertion checks shape, not range).
+
 ## [0.4.7] - 2026-12-05
 
 ### Fixed
