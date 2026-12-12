@@ -1044,9 +1044,19 @@ export function apply(ctx) {
 
   try {
     ctx.inject(["webServer", "connection"], (host) => {
+      /**
+       * DSH 0.2.2-rc.2 moved route admission into the web server: `register()`
+       * defaults `auth` to 'required' and the handler only runs once the request
+       * was admitted, so `connection.requestRejection` no longer exists there.
+       * Older releases have no admission at all, so those keep the explicit check.
+       * Returning undefined means "let the request through".
+       */
       const reject = (req) => {
         const connection = host.connection;
-        if (connection === undefined || connection === null || typeof connection.requestRejection !== "function") return 403;
+        if (connection === undefined || connection === null) {
+          return typeof host.webServer?.register === "function" ? undefined : 403;
+        }
+        if (typeof connection.requestRejection !== "function") return undefined;
         try {
           return connection.requestRejection(req);
         } catch {

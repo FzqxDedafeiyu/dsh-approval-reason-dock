@@ -155,7 +155,7 @@ Version match:
 | `0.2.2-rc.1` | `0.1.1`+ | verified (all 0.1.1 real-machine tests ran here) |
 | `0.2.2-rc.1`+ | `0.2.0`+ | verified on the DSH 0.2.2 line (allow note + allow confirmation) |
 | `0.2.2-rc.1`+ | `0.3.0` | same client-only path (delivered notices, local approval log, update check) |
-| `0.3.0-rc.1` | `0.4.8`+ | verified on DSH 0.3.0-rc.1 (all slots, services and the approval contract unchanged); `engines.dsh` widened to `>=0.2.2-rc.1 <0.4.0` in 0.4.8 |
+| `0.3.0-rc.1` | `0.4.9`+ | verified on DSH 0.3.0-rc.1 (all slots, services and the approval contract unchanged); `engines.dsh` widened to `>=0.2.2-rc.1 <0.4.0` in 0.4.8 |
 
 On DSH `0.2.1-rc.2`, install the verified older line explicitly:
 

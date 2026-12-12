@@ -4,6 +4,22 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.9] - 2026-12-12
+
+### Fixed
+
+- **The host routes no longer refuse their own requests on DSH 0.3.0.** DSH
+  `0.2.2-rc.2` moved route admission into the web server (`register()` defaults
+  `auth` to `required`, and the handler runs only after admission) and removed
+  `connection.requestRejection`. The plugin treated a missing
+  `requestRejection` as a refusal, so every authenticated request answered 403 —
+  the right-sidebar approval log showed `读取失败：unauthorized`. A missing
+  `requestRejection` now means "the web server already admitted this request"
+  and the request is served; releases that still have the method keep the explicit
+  check.
+- Regression tests: a connection without `requestRejection` still serves
+  `/sessions` and `/log`. Harness 674 → **676 checks**.
+
 ## [0.4.8] - 2026-12-12
 
 ### Changed

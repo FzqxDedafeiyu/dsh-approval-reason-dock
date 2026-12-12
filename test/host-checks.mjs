@@ -88,12 +88,15 @@ function makeRes() {
   };
 }
 
-function buildRoutes(host) {
+function buildRoutes(host, options = {}) {
   const routes = new Map();
   host.apply({
     inject: (_deps, callback) => {
       callback({
-        connection: { requestRejection: (req) => (req.headers["x-test-auth"] === "ok" ? undefined : 401) },
+        connection:
+          options.connection === undefined
+            ? { requestRejection: (req) => (req.headers["x-test-auth"] === "ok" ? undefined : 401) }
+            : options.connection,
         effect: (fn) => {
           fn();
           return () => {};
@@ -269,6 +272,14 @@ export async function runHostChecks({ check, equal }) {
     equal("non-GET methods are rejected", call(routes, "/dsh-approval-reason-dock/log", "?sessionId=session-test", { method: "POST" }).status, 405);
     equal("path traversal in sessionId is rejected", call(routes, "/dsh-approval-reason-dock/log", "?sessionId=..%2F..%2Fsecret").status, 400);
     equal("unknown sessions answer 404", call(routes, "/dsh-approval-reason-dock/log", "?sessionId=session-missing").status, 404);
+
+    // DSH 0.2.2-rc.2+ removed connection.requestRejection: the web server admits
+    // the request before the handler runs, so the plugin must not refuse it itself.
+    {
+      const modernRoutes = buildRoutes(host, { connection: {} });
+      equal("a connection without requestRejection still serves sessions", call(modernRoutes, "/dsh-approval-reason-dock/sessions", "?limit=10").status, 200);
+      equal("a connection without requestRejection still serves the log", call(modernRoutes, "/dsh-approval-reason-dock/log", "?sessionId=session-test").status, 200);
+    }
 
     const listed = call(routes, "/dsh-approval-reason-dock/sessions", "?limit=10");
     equal("sessions route reports every log on disk", listed.body.total, 3);
