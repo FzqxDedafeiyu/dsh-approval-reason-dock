@@ -142,7 +142,7 @@ Harness 的审批卡只有「允许一次 / 拒绝」两个动作，结果是封
 
 ## 安装
 
-要求 DSH `0.2.2-rc.1` 或同系列更高的 `0.2.x`（见 `engines.dsh`）。
+要求 DSH `0.2.2-rc.1` 或 0.2–0.4 版本线中更新的版本（见 `engines.dsh`；当前为 `>=0.2.2-rc.1 <0.5.0`）。
 
 版本匹配：
 
@@ -153,6 +153,7 @@ Harness 的审批卡只有「允许一次 / 拒绝」两个动作，结果是封
 | `0.2.2-rc.1`+ | `0.2.0`+ | 已在 DSH 0.2.2 版本线验证（允许并说明 + 允许二次确认） |
 | `0.2.2-rc.1`+ | `0.3.0` | 同一条纯客户端路径（送达提醒、本机审批日志、更新检查） |
 | `0.3.0-rc.1` | `0.4.9`+ | 已在 DSH 0.3.0-rc.1 验证（插槽、服务与审批契约均未变）；0.4.9 起 `engines.dsh` 放宽为 `>=0.2.2-rc.1 <0.4.0` |
+| `0.4.0-rc.1` | `0.4.10`+ | 已在 DSH 0.4.0-rc.1 验证（审批契约、插槽、侧栏/日志接口与日志 DOM 锚点均未变）；`engines.dsh` 放宽为 `>=0.2.2-rc.1 <0.5.0`；会话远端命名空间改用 `ctx.get` 兼容 `remote.session` → `remote:session` 改名 |
 
 在 DSH `0.2.1-rc.2` 上请显式安装已验证的旧版本线：
 
@@ -215,7 +216,7 @@ dsh plugin --profile web add github:FzqxDedafeiyu/dsh-approval-reason-dock
 node test/harness.mjs
 ```
 
-`node test/harness.mjs` 共 674 项检查（其中 108 项是宿主半：zstd fixture、分页、坏帧、非 v4 降级、路径穿越、鉴权、缓存、会话标题与自更新；Node 20 无 zstd 时自动跳过）：校验清单/打包形态、加载真实的 `client.js` factory，并在假的 React/Cordis/槽环境里驱动完整的审批流程——允许/拒绝（带与不带说明）、说明先于审批作答、steer→queue 降级、允许二次确认视图（`Esc` 取消、`Enter` 确认、`Ctrl+Y`/`Ctrl+Enter`、组词回车忽略、按住按键只提交一次）、投递失败的阻塞路径、设置 store 与设置区（默认值、持久化、开关交互、七字段 schema 与 0.2.0 旧存储迁移）、两个开关下的允许行为矩阵、送达提醒队列（steer/queue 文案、最多两条、重新计时）、本机审批日志 store（上限、合并、过滤、导出、损坏存储回落）、更新检查与 semver 比较、审批已被别处处理，以及 i18n/浮层渲染。组件交互用 `react-test-renderer` 渲染（仅测试依赖）。`npm run pack:check` 校验实际发布文件清单。
+`node test/harness.mjs` 共 684 项检查（其中 110 项是宿主半：zstd fixture、分页、坏帧、非 v4 降级、路径穿越、鉴权、缓存、会话标题与自更新；Node 20 无 zstd 时自动跳过）：校验清单/打包形态、加载真实的 `client.js` factory，并在假的 React/Cordis/槽环境里驱动完整的审批流程——允许/拒绝（带与不带说明）、说明先于审批作答、steer→queue 降级、允许二次确认视图（`Esc` 取消、`Enter` 确认、`Ctrl+Y`/`Ctrl+Enter`、组词回车忽略、按住按键只提交一次）、投递失败的阻塞路径、设置 store 与设置区（默认值、持久化、开关交互、七字段 schema 与 0.2.0 旧存储迁移）、两个开关下的允许行为矩阵、送达提醒队列（steer/queue 文案、最多两条、重新计时）、本机审批日志 store（上限、合并、过滤、导出、损坏存储回落）、更新检查与 semver 比较、审批已被别处处理，以及 i18n/浮层渲染。组件交互用 `react-test-renderer` 渲染（仅测试依赖）。`npm run pack:check` 校验实际发布文件清单。
 
 仓库结构：
 

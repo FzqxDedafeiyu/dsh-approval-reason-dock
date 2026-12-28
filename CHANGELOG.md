@@ -4,6 +4,35 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.10] - 2026-12-28
+
+### Changed
+
+- **Verified on DSH 0.4.0-rc.1** against its upgrade guides (`v0.3.0-rc.1` →
+  `v0.4.0-alpha.3`). The approval contract (`PendingApproval.answer`,
+  `pendingInteraction`, `useSessionStatus`), the three slots,
+  `sidebarRightTabs.register` / `openTabIn`, `uiWorkspace.openSession`,
+  `remote.session.prompt` and every DOM anchor the log view and turn jump rely
+  on (`data-conversation-scroll`, `data-composer-seat`, `data-chat-turn`,
+  `data-chat-call-id`, the turn rail's `button[data-index]` with its 10 px
+  pitch) are unchanged. The host half still decodes `session.v4.jsonl.zstd`;
+  against the live 0.4.0-rc.1 session log all 152 approvals and 73 turns
+  resolved. WebServer still admits a route before its handler runs and has no
+  `connection.requestRejection`, so the 0.4.9 host fix stays correct.
+  Real-machine check after a full restart on 0.4.0-rc.1: a rejection with a note
+  delivered the reason before `approval/decided = rejected` and the probe command
+  did not run; two sessions holding approvals concurrently each got their own
+  note with no cross-session leak.
+- `engines.dsh` widened from `>=0.2.2-rc.1 <0.4.0` to **`>=0.2.2-rc.1 <0.5.0`**.
+  DSH evaluates with `includePrerelease: true`, so 0.4.0-rc.1 was already
+  accepted; the new bound keeps the plugin accepted on the 0.4.0 final line.
+- **`remote.session` migration.** `exports.inject` no longer lists the dotted
+  associated-service key that DSH 0.4 renamed to `remote:session`. The overlay
+  gets a facade that reads the session remote namespace through `ctx.get` —
+  `remote:session` first, then `remote.session` for the 0.2/0.3 Cordis that only
+  knows the dotted name. No static dependency on either spelling and no change
+  to note delivery. Harness 676 → **684 checks** (110 host-side).
+
 ## [0.4.9] - 2026-12-12
 
 ### Fixed

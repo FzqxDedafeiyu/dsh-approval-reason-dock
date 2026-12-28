@@ -11,7 +11,7 @@ window.__ModuleLoader__.load({
 		const MAX_REASON_CHARS = 500;
 		// 0.3.0: shown by the update checker; the harness keeps it in sync with
 		// package.json.
-		const PLUGIN_VERSION = "0.4.9";
+		const PLUGIN_VERSION = "0.4.10";
 		// Settings are persisted per browser. 0.2.0 shipped two allow-side
 		// switches; 0.3.0 adds allow-side delivered notices (on, 3 s) plus an
 		// approval log and update checks (both off).
@@ -668,6 +668,40 @@ window.__ModuleLoader__.load({
 			} catch (error) {
 				return { status: "failed", error: error instanceof Error ? error.message : String(error) };
 			}
+		}
+
+		/**
+		 * The session remote namespace, wherever this Cordis release keeps it.
+		 * DSH 0.4 renamed the associated service key from "remote.session" to
+		 * "remote:session" (the runtime still normalizes the old spelling for now),
+		 * while 0.2/0.3 only know the dotted name. Read it through ctx.get so the
+		 * plugin never has to declare either spelling in exports.inject and cannot
+		 * depend on a transition alias that will later be removed.
+		 * @param ctx - plugin context with Cordis's inject-free service reader
+		 * @returns the remote session namespace, or undefined while unavailable
+		 */
+		function remoteSessionNamespace(ctx) {
+			if (ctx === undefined || ctx === null || typeof ctx.get !== "function") return undefined;
+			try {
+				const current = ctx.get("remote:session");
+				if (current !== undefined && current !== null) return current;
+			} catch {
+				/* old Cordis has no colon-keyed service: fall through to the dotted name */
+			}
+			try {
+				return ctx.get("remote.session") ?? undefined;
+			} catch {
+				return undefined;
+			}
+		}
+
+		/** Context-local remote facade: `.session` always reflects the live service. */
+		function remoteNamespaceOf(ctx) {
+			return {
+				get session() {
+					return remoteSessionNamespace(ctx);
+				},
+			};
 		}
 
 		/**
@@ -4479,6 +4513,7 @@ async function revealApproval(turn, callId) {
 
 
 		function apply(ctx) {
+			const remote = remoteNamespaceOf(ctx);
 			ctx.effect(() => ctx.locale.register(NS, { zh, en }), "approval-reason-dock: dictionaries");
 			/*
 			 * The right sidebar is the preferred home: one docked tab per session.
@@ -4542,7 +4577,7 @@ async function revealApproval(turn, callId) {
 						id: "approval-reason-dock",
 						order: 20,
 						locale: NS,
-						inject: () => ({ remote: ctx.remote, uiSession: ctx.uiSession, uiWorkspace: ctx.uiWorkspace }),
+						inject: () => ({ remote, uiSession: ctx.uiSession, uiWorkspace: ctx.uiWorkspace }),
 					},
 					ApprovalReasonDock,
 				),
@@ -4563,14 +4598,17 @@ async function revealApproval(turn, callId) {
 		}
 
 		exports.apply = apply;
-		// Client SERVICE names, not package names. Cordis matches dotted paths:
-		// "remote" grants ctx.remote, "remote.session" grants ctx.remote.session
-		// (prompt lives there), and "uiSession" grants ctx.uiSession.
-		exports.inject = ["slots", "locale", "remote", "remote.session", "uiSession", "uiWorkspace", "sidebarRight", "sidebarRightTabs"];
+		// Client SERVICE names, not package names. `remote:session` is not listed:
+		// its spelling changed in DSH 0.4 (`remote.session` → `remote:session`), so
+		// apply() reads the namespace through ctx.get and hands the overlay a facade
+		// that works on both the 0.2/0.3 and 0.4 lines.
+		exports.inject = ["slots", "locale", "uiSession", "uiWorkspace", "sidebarRight", "sidebarRightTabs"];
 		/* Test-only surface: the sandbox harness drives these without a browser. */
 		exports.__internals = {
 			normalizeReason,
 			errorText,
+			remoteSessionNamespace,
+			remoteNamespaceOf,
 			deliverReason,
 			deliveryKey,
 			stableRequestId,

@@ -145,7 +145,7 @@ This is the plugin's core selling point: it **adds a layer; it does not change D
 
 ## Install
 
-Requires DSH `0.2.2-rc.1` or a later `0.2.x` release (see `engines.dsh`).
+Requires DSH `0.2.2-rc.1` or later on the 0.2–0.4 lines (see `engines.dsh`; currently `>=0.2.2-rc.1 <0.5.0`).
 
 Version match:
 
@@ -156,6 +156,7 @@ Version match:
 | `0.2.2-rc.1`+ | `0.2.0`+ | verified on the DSH 0.2.2 line (allow note + allow confirmation) |
 | `0.2.2-rc.1`+ | `0.3.0` | same client-only path (delivered notices, local approval log, update check) |
 | `0.3.0-rc.1` | `0.4.9`+ | verified on DSH 0.3.0-rc.1 (all slots, services and the approval contract unchanged); `engines.dsh` widened to `>=0.2.2-rc.1 <0.4.0` in 0.4.8 |
+| `0.4.0-rc.1` | `0.4.10`+ | verified on DSH 0.4.0-rc.1 (approval contract, slots, sidebar/log APIs and log DOM anchors unchanged; `engines.dsh` widened to `>=0.2.2-rc.1 <0.5.0`; the session remote namespace is read through `ctx.get` to bridge `remote.session` → `remote:session`) |
 
 On DSH `0.2.1-rc.2`, install the verified older line explicitly:
 
@@ -227,7 +228,7 @@ Remove the `dsh-approval-reason-dock` entry from `dsh.profile.bundles` (or use P
 node test/harness.mjs
 ```
 
-`node test/harness.mjs` runs 674 checks (108 of them host-side: zstd fixtures, paging, bad frames, non-v4 degradation, path traversal, authentication, caching, session titles and self-update; Node 20 without zstd skips that group): it verifies the manifest/packaging shape, loads the real `client.js` factory, and drives the approval flows against a fake React/Cordis/slot environment — allow/reject with and without notes, note delivery before the answer, the steer→queue fallback, the allow confirmation view (cancel, `Esc`, `Enter`, repeated clicks), the delivery-failure blocking path, the settings store and settings section (defaults, persistence, toggles, the seven-field schema and its 0.2.0 migration), the allow behavior matrix under both switches, the delivered-notice queue (steer/queue copy, two-notice cap, timer restart), the local approval-log store (caps, merge, filters, export, corrupt storage), the update checker and semver comparison, already-settled approvals, and the i18n/panel rendering. Component interactions render through `react-test-renderer` (dev-only). `npm run pack:check` verifies the published file list.
+`node test/harness.mjs` runs 684 checks (110 of them host-side: zstd fixtures, paging, bad frames, non-v4 degradation, path traversal, authentication, caching, session titles and self-update; Node 20 without zstd skips that group): it verifies the manifest/packaging shape, loads the real `client.js` factory, and drives the approval flows against a fake React/Cordis/slot environment — allow/reject with and without notes, note delivery before the answer, the steer→queue fallback, the allow confirmation view (cancel, `Esc`, `Enter`, repeated clicks), the delivery-failure blocking path, the settings store and settings section (defaults, persistence, toggles, the seven-field schema and its 0.2.0 migration), the allow behavior matrix under both switches, the delivered-notice queue (steer/queue copy, two-notice cap, timer restart), the local approval-log store (caps, merge, filters, export, corrupt storage), the update checker and semver comparison, already-settled approvals, and the i18n/panel rendering. Component interactions render through `react-test-renderer` (dev-only). `npm run pack:check` verifies the published file list.
 
 Repository layout:
 

@@ -118,7 +118,8 @@ const requireShim = (name) => {
 };
 const bundle = registered.factory(requireShim);
 check("bundle exports apply", typeof bundle.apply === "function");
-equal("bundle inject", bundle.inject, ["slots", "locale", "remote", "remote.session", "uiSession", "uiWorkspace", "sidebarRight", "sidebarRightTabs"]);
+equal("bundle inject", bundle.inject, ["slots", "locale", "uiSession", "uiWorkspace", "sidebarRight", "sidebarRightTabs"]);
+check("bundle inject names no associated-service dots", bundle.inject.every((name) => !name.includes(".")));
 
 const internals = bundle.__internals;
 check("internals exported for the harness", internals !== undefined && typeof internals.deliverReason === "function");
@@ -2014,6 +2015,9 @@ console.log("wiring");
       },
       bind: () => zhText,
     },
+    get(name) {
+      return name === "remote:session" ? remote.session : undefined;
+    },
     slots: {
       inject(name, install) {
         injectedNames.push(name);
@@ -2042,7 +2046,7 @@ console.log("wiring");
   equal("overlay locale namespace", overlay?.options?.locale, "approval-reason-dock");
   equal("overlay component", overlay?.component, internals.ApprovalReasonDock);
   const injected = overlay?.options?.inject?.();
-  equal("overlay inject exposes the remote service", injected?.remote, remote);
+  equal("overlay inject exposes the remote session namespace", injected?.remote?.session, remote.session);
   equal("overlay inject exposes the uiSession service", injected?.uiSession, ctx.uiSession);
   const settingsEntry = registrations.find((entry) => entry.options?.name === "settings.section");
   equal("registered settings section", settingsEntry?.options?.name, "settings.section");
@@ -2054,6 +2058,27 @@ console.log("wiring");
   const settingsInjected = settingsEntry?.options?.inject?.();
   equal("settings section inject exposes the session seat", settingsInjected?.uiSession, ctx.uiSession);
   check("settings section inject reserves the workspace seat", settingsInjected !== undefined && "uiWorkspace" in settingsInjected);
+}
+
+{
+  // DSH 0.4 renamed remote.session to remote:session. Neither spelling may be a
+  // static dependency; ctx.get is asked for the modern name first and the old
+  // dotted name is the fallback for 0.2/0.3.
+  const modernNamespace = { prompt: async () => ({ ok: true, value: { accepted: true } }) };
+  const legacyNamespace = { prompt: async () => ({ ok: true, value: { accepted: true } }) };
+  const modernCtx = { get(name) { return name === "remote:session" ? modernNamespace : undefined; } };
+  equal("modern Cordis resolves remote:session", internals.remoteSessionNamespace(modernCtx), modernNamespace);
+  const legacyCtx = { get(name) { return name === "remote.session" ? legacyNamespace : undefined; } };
+  equal("legacy Cordis resolves remote.session", internals.remoteSessionNamespace(legacyCtx), legacyNamespace);
+  let current = modernNamespace;
+  const facade = internals.remoteNamespaceOf({ get(name) { return name === "remote:session" ? current : undefined; } });
+  equal("remote facade reads the live namespace", facade.session, modernNamespace);
+  current = legacyNamespace;
+  equal("remote facade follows a later namespace", facade.session, legacyNamespace);
+  equal("missing namespace is undefined", internals.remoteSessionNamespace({ get() { return undefined; } }), undefined);
+  equal("context without ctx.get is safe", internals.remoteSessionNamespace({}), undefined);
+  const result = await internals.deliverReason(internals.remoteNamespaceOf(modernCtx), "session-1", "（审批同意说明）", "facade", "facade-delivery-test");
+  equal("a facade delivers through the resolved namespace", result.mode, "steer");
 }
 
 {
