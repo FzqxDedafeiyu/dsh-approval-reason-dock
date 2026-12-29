@@ -1,6 +1,6 @@
 # 交付与维护手册（dsh-approval-reason-dock）
 
-> 版本：0.4.10 · 归档日期：2026-12-28 · 维护者：主人 / DSH 智能体
+> 版本：0.4.11 · 归档日期：2026-12-29 · 维护者：主人 / DSH 智能体
 > 这份文档记录**做了什么、放在哪、怎么改、怎么发、出问题怎么查**，供以后维护直接查阅。
 
 ## 一、项目概览
@@ -11,7 +11,7 @@
 | 定位 | DeepSeek Harness Web 客户端的**新增层**插件：审批卡出现时提供可选的「说明」——拒绝时是理由、允许时是附言；说明先作为 steering 用户消息进入当前对话，再把审批答成 `rejected` / `allowed-once`；允许前还有一次面板内二次确认；0.3.0 起允许说明送达后给出可配置时长的「已送达」提醒（默认开、3 秒），并新增本机审批日志（默认关）与更新检查（默认关）；0.4.0 起再加「完整审批日志」——右侧栏停靠页 + 只读宿主 GET 路由，读本机会话日志（默认关，设置页共七项设置） |
 | 边界 | **不替换**内置审批卡、**不改**审批协议/审计事件、不动 `app.asar`；插件只负责送说明、**不改变授权范围**；渲染失败时静默隐藏，内置卡照常工作（fail-soft）；拒绝带理由始终可用、不受设置开关影响 |
 | 技术栈 | 纯 JavaScript（无构建链）· `shell.overlay` + `settings.section` + `sidebar.right.pane.tab` 槽 · React · `--dsw-*` 主题 token · zh/en locale · localStorage · 0.4.0 起宿主半（只读 GET 路由）+ `node:zlib` zstd · localStorage（七字段设置 + 本机审批日志） |
-| 兼容 | `engines.dsh: >=0.2.2-rc.1 <0.5.0`（0.4.10 起；0.4.8 起为 `<0.4.0`，此前为 `<0.3.0`）；**版本匹配**：DSH `0.4.0-rc.1` ↔ 插件 `0.4.10`（已验证：插槽 `shell.overlay` / `settings.section` / `sidebar.right.pane.tab`、服务 `sidebarRight` / `sidebarRightTabs` / `uiSession` / `uiWorkspace` / `remote.session`、`SessionPromptRequest` 与 `answer(outcome)` 均未变，日志宿主路由仍靠 WebServer 准入），DSH `0.3.0-rc.1` ↔ 插件 `0.4.9`（已验证），DSH `0.2.1-rc.2` ↔ 插件 `0.1.0`（已验证稳定），DSH `0.2.2-rc.1` ↔ 插件 `0.1.1` / `0.1.2`（已验证），DSH `0.2.2` 线 ↔ 插件 `0.2.0`（允许并说明 + 允许二次确认）/ `0.3.0`（+ 送达提醒、本机审批日志、更新检查）/ `0.4.0`（+ 右侧栏完整审批日志，只读宿主半）；`dsh.client.inject` 在 0.4.0 增加 `-ui-workspace` / `-ui-sidebar-right` |
+| 兼容 | `engines.dsh: >=0.2.2-rc.1 <0.5.0`（0.4.10 起；0.4.8 起为 `<0.4.0`，此前为 `<0.3.0`）；**版本匹配**：DSH `0.4.0-rc.2` ↔ 插件 `0.4.11`（已验证：审批契约、插槽 `shell.overlay` / `settings.section` / `sidebar.right.pane.tab`、侧栏/日志接口、WebServer 默认 `required` 准入、`session.v4.jsonl.zstd` 与日志 DOM 锚点均未变；当前会话绑定优先公开的 `uiSession.adapter.current`，旧版回退 `uiSession.current`），DSH `0.4.0-rc.1` ↔ 插件 `0.4.10`（已验证：插槽、`sidebarRight` / `sidebarRightTabs` / `uiSession` / `uiWorkspace` / `remote.session`、`SessionPromptRequest` 与 `answer(outcome)` 均未变，日志宿主路由仍靠 WebServer 准入），DSH `0.3.0-rc.1` ↔ 插件 `0.4.9`（已验证），DSH `0.2.1-rc.2` ↔ 插件 `0.1.0`（已验证稳定），DSH `0.2.2-rc.1` ↔ 插件 `0.1.1` / `0.1.2`（已验证），DSH `0.2.2` 线 ↔ 插件 `0.2.0`（允许并说明 + 允许二次确认）/ `0.3.0`（+ 送达提醒、本机审批日志、更新检查）/ `0.4.0`（+ 右侧栏完整审批日志，只读宿主半）；`dsh.client.inject` 在 0.4.0 增加 `-ui-workspace` / `-ui-sidebar-right` |
 
 ### 为什么要做
 
@@ -24,8 +24,8 @@ Harness 审批结果只有封闭枚举（`allowed-once / rejected / cancelled / 
 | 产物 | 位置 |
 |---|---|
 | GitHub 仓库 | https://github.com/FzqxDedafeiyu/dsh-approval-reason-dock （公开，MIT） |
-| npm 包 | https://www.npmjs.com/package/dsh-approval-reason-dock （当前已发布 `0.3.0`，dist-tag `latest`；0.4.0 发布后更新此格与下格） |
-| GitHub Release | https://github.com/FzqxDedafeiyu/dsh-approval-reason-dock/releases/tag/v0.3.0 （0.4.0 发布后补 `v0.4.0`） |
+| npm 包 | https://www.npmjs.com/package/dsh-approval-reason-dock （当前已发布 `0.4.11`，dist-tag `latest`） |
+| GitHub Release | https://github.com/FzqxDedafeiyu/dsh-approval-reason-dock/releases/tag/v0.4.11 |
 | 仓库工作副本 | `<repo working copy>` |
 | 本机已安装插件 | `$DSH_HOME/plugins/<plugin-dir>`（profile 通过 bundle 机制引用） |
 | 本机旧版备份 | `<plugin-dir>.bak-<timestamp>`（旧 DOM 实现） |
@@ -132,7 +132,7 @@ cd <repo working copy>
 npm install
 
 # 跑沙箱测试（不接触运行中的 DSH）
-npm test                 # = node test/harness.mjs，当前 684/684
+npm test                 # = node test/harness.mjs，当前 690/690
 
 # 校验发布文件清单
 npm run pack:check       # = npm pack --dry-run
@@ -142,6 +142,7 @@ npm run pack:check       # = npm pack --dry-run
 - 0.3.0 的 460 项检查在 0.2.0 的 309 项基础上增加约 148 项：六字段默认值与旧存储迁移、ms 夹取、送达通知队列（上限 2 / 文案键 / 渲染 / 真实 timer 自动消失 / 新卡与切会话不丢 / 失败不入队）、审批日志（默认关 / asked→decided 合并 / unknown 不覆盖 + panel 决策可升级竞态 unknown / lost 检测跳过作答中的 key / 200 与 100 上限 / 导出 / 过滤 / 清空 / 损坏存储）、更新检查（semver 含 pre / stub fetch 的 available、latest、failed、http 错误 / `PLUGIN_VERSION` 与 package.json 一致）、设置区六行控件与联动。
 - 0.4.7 的 **674** 项检查（0.4.6 为 671，0.4.5 为 652，0.4.4 为 635，0.4.3 为 628）（0.4.2 为 619）（0.4.0 为 605；0.4.1 补 9 项：重复投递只 prompt 一次、裸接受值不回落 queue、同一决定连答两次只投递一次、确定性 requestId 形状；0.4.2 补 5 项：审批实例键、缺 key 审批、两笔同文本各自投递）在 0.3.0 的 460 项基础上继续增加：七字段设置与 `hostLog` 迁移、输入修复（组词回车不误答、跨会话草稿、Enter 换行 / Ctrl+Y 允许 / Ctrl+Enter 拒绝、确认视图 Enter/Esc、`repeat` 忽略、取消后焦点与光标回到末尾）、审批留言按时间排序与会话气泡、切回会话恢复定位（`recentJumps` 30 分钟）、右侧栏停靠页与会话清单（只列有审批、标题来自首帧）、以及 108 项宿主半检查（zstd fixture、分页、坏帧、非 v4 降级、路径穿越、鉴权、mtime 缓存与自更新）。
 - 0.4.10 在 0.4.9 的 676 项基础上新增 8 项（→ **684**，宿主 110）：`remote:session` 优先解析、旧 `remote.session` 回退、`ctx.get` 缺失安全、facade 动态读取/投递、注入列表不含关联点号键。
+- 0.4.11 在 0.4.10 的 684 项基础上新增 6 项（→ **690**，宿主 110）：当前会话绑定优先 `uiSession.adapter.current`、旧版回退 `uiSession.current`、缺失/异常适配器安全，以及浮层通过 `adapter.current` 渲染。
 
 - 本机 `git` 是 **MinGit 便携版**：`%LOCALAPPDATA%\Microsoft\WinGet\Packages\Git.MinGit\cmd\git.exe`（未永久加入已运行进程的 PATH，命令里可临时前置）。
 - 本机 npm：`npm.cmd`（PowerShell 直接 `npm` 可能被执行策略拦 `npm.ps1`，用 `npm.cmd` 或 `cmd /c`）。
@@ -228,6 +229,7 @@ $git = '%LOCALAPPDATA%\Microsoft\WinGet\Packages\Git.MinGit\cmd\git.exe'
 | 多会话切换后草稿被清空 | 0.1.1 之前草稿是单一状态 | 0.1.1 起按审批 key 保存（`draftsByKey`），切会话不再互相清空 |
 | 窄窗口浮层遮住右上角按钮 | 面板位置过高 | 0.1.1 起 `top:112px`、宽 344px；仍不适配可再调 `surface`/`pillStyle` |
 | 浮层出现但点「拒绝并说明」后理由没送达 | 远端会话命名空间不可用（0.4 叫 `remote:session`，旧版是 `remote.session`）/ `prompt` 参数错误 / turn 已结束 | 0.4.10 起用 `ctx.get` 自动解析两个名字，不需在 `exports.inject` 里声明；失败时会自动降级 queue。检查 DSH 是否完整加载了 remote session 服务并看 `console.error("[approval-reason-dock] ...")` |
+| 浮层完全不出现且 Console 无报错 | 当前会话绑定来源不可用（0.4.11 起优先公开的 `uiSession.adapter.current`，旧版回退 `uiSession.current`） | 确认装载的是 0.4.11+；完整重启 DSH；DevTools 检查 `uiSession.adapter.current` / `uiSession.current` 是否存在，并查看 `[approval-reason-dock]` 日志 |
 | 点「允许」后确认视图出不来 / 「确认允许」点了没反应（确认视图卡住） | HMR 残留旧模块（0.1.x 旧 bundle 与 0.2.0 混跑）或组件视图状态异常 | 完整重启 DSH（不要只刷新）；DevTools Console 看 `slot entry crashed`；确认本机插件已更新到 0.3.0（`client.js` 含 `confirm-allow` 视图状态机与送达通知队列） |
 | 点了「允许并说明 / 确认允许」后审批一直挂着，面板报「说明发送失败」 | 说明投递失败（steer 与 queue 都失败）→ 0.2.0 起的阻塞策略：**不回答审批**、保留面板与草稿 | 看错误提示码与 `console.error("[approval-reason-dock] ...")`；确认远端会话服务可用（0.4.10 起用 `ctx.get` 解析，不靠 `exports.inject`）；重试发送，或清空说明后点「允许一次」（空输入不投递消息、走原生放行） |
 | 设置里找不到「审批说明浮层」一节 / 设置开关不生效 | 插件未加载、未完整重启、`settings.section` 槽注册失败或旧 bundle 缓存；勾选后浮层未按预期变化 | 确认插件已启用并**完整重启** DSH（刷新页面不够）；DevTools 看 `slot entry crashed in 'settings.section'`；勾选原生 checkbox 后确认浮层按钮文案/确认视图立即跟随；仍不生效则清掉 localStorage 后刷新 |
@@ -272,6 +274,7 @@ $git = '%LOCALAPPDATA%\Microsoft\WinGet\Packages\Git.MinGit\cmd\git.exe'
 | 2026-12-03 | 0.4.3 | 自动检测 + 一键自更新：开关开启时客户端加载即查一次、之后每 6 小时查 npm，浮层出「有新版本」提示；设置页「立即更新」调 POST /update，宿主下载 registry latest 的 tarball、校验 manifest/必需文件、整目录备份后覆盖，失败自动回滚；新增 9 项宿主检查（619 → 628）；宿主半不再纯只读（README/维护手册已同步） |
 | 2026-12-03 | 0.4.4 | 自更新回滚与并发修复（外部审查 P2×2）：失败时按快照删除新版本新增的文件/空目录再恢复备份，并用树对比确认回滚结果（接口返回 rolledBack，UI 只在真回滚时显示「原文件已恢复」）；更新请求串行化，下载后与写盘前重读已装版本，避免慢请求覆盖新装版本；新增 7 项检查（628 → 635） |
 | 2026-12-28 | 0.4.10 | DSH 0.4.0-rc.1 兼容性验证与迁移：对照升级指南 v0.3.0-rc.1 → v0.4.0-alpha.3；engines.dsh 放宽到 >=0.2.2-rc.1 <0.5.0；客户端不再静态注入 remote.session，改为 ctx.get 先 remote:session 再 remote.session 回退并给浮层 facade；日志功能（宿主路由、侧栏停靠页、日志 DOM 锚点、真实 session.v4 解码 152 条审批 / 73 轮）无其他兼容问题；真机 0.4.10 重启后：拒绝并说明先送达再 rejected、探针命令未执行；两会话同时挂审批各自带理由拒绝、无串扰；harness 676 → 684（宿主 110） |
+| 2026-12-29 | 0.4.11 | DSH 0.4.0-rc.2 兼容性验证与加固：运行时与 app.asar 均为 0.4.0-rc.2；升级指南 v0.4.0-rc.2 仅 POSIX 0644 权限变更、Release notes 另有分叉按钮修复，均不触及本插件；核对审批/插槽/侧栏/宿主准入/日志 v4/DOM 锚点均未变，5 份真实 0.4.0-rc.2 日志解码 0 坏帧/0 解析错（最大 164 审批 / 78 轮）；当前会话绑定优先 `uiSession.adapter.current`、旧版回退 `uiSession.current`；同步 package-lock 的 `engines.dsh` 与版本；harness 684 → 690（宿主 110）；真机 0.4.11 完全重启后：新进程启动晚于插件写入，拒绝说明探针 marker 未生成，日志 seq 675 asked → 676 `agent/inbox/spliced`（含拒绝理由）→ 677 rejected → 678 tool/result（可见 `user/message` 投影在 seq 682），`noteDelivery=pre-decision` |
 | 2026-12-12 | 0.4.9 | DSH 0.3.0 兼容性验证：按升级指南 v0.2.3-alpha.1 → v0.3.0-alpha.1 逐条比对，本插件用到的插槽（shell.overlay / settings.section / sidebar.right.pane.tab）、服务（sidebarRight / sidebarRightTabs / uiSession / uiWorkspace / remote.session）、SessionPromptRequest 与 nswer(outcome) 均未变，data-conversation-scroll 仍在；ngines.dsh 由 >=0.2.2-rc.1 <0.3.0 放宽为 <0.4.0；真机（0.3.0-rc.1）宿主行 iberPhase: active、鉴权路由 401、审批带附言只投递一次；harness 674/674 不变 |
 | 2026-12-03 | 0.4.5 | 自更新下载共用 30 秒截止时间；回滚容错扫描后恢复备份，并核对目录树与核心文件内容；更新失败提示区分写入前失败、已回滚和回滚不完整；harness 652/652（宿主 89 项） |
 | 2026-12-05 | 0.4.6 | 限制日志和更新下载的资源消耗，校验 npm 包完整性与更新请求来源，收窄审批定位的展开控件，发布流程补齐 provenance 权限；harness 671/671（宿主 105 项） |
@@ -283,4 +286,3 @@ $git = '%LOCALAPPDATA%\Microsoft\WinGet\Packages\Git.MinGit\cmd\git.exe'
 - DSH 包清单类型：`@deepseek-ai/dsh-package-manifest`
 - 客户端模块系统：`@deepseek-ai/dsh-client-modules`
 - 插件市场索引格式：`@deepseek-ai/dsh-plugin-market-index`（若要上架发现页，需 format 1 索引）
-

@@ -690,6 +690,21 @@ equal("no current session renders nothing", renderWith(zhText, pendingMap, undef
 const zoomMarkup = renderWith(zhText, otherMap, "session-2");
 includes("follows the selected session (session-2 shows edit)", zoomMarkup, "工具：edit");
 check("selected session hides the other session's approval", !zoomMarkup.includes("工具：pwsh"));
+const adapterMarkup = renderToStaticMarkup(React.createElement(internals.ApprovalReasonDock, {
+  useSessionStatus: (selector) => selector(pendingMap),
+  useSessions: () => undefined,
+  t: zhText,
+  remote: fakeRemote([{ ok: true }]),
+  uiSession: {
+    adapter: {
+      current: {
+        getSnapshot: () => ({ key: "session-1" }),
+        subscribe: () => () => {},
+      },
+    },
+  },
+}));
+includes("adapter.current drives the overlay", adapterMarkup, "审批待处理");
 const zhMarkup = renderWith(zhText, pendingMap, "session-1");
 includes("zh markup shows the title", zhMarkup, "审批待处理");
 includes("zh markup shows the tool", zhMarkup, "工具：pwsh");
@@ -2079,6 +2094,22 @@ console.log("wiring");
   equal("context without ctx.get is safe", internals.remoteSessionNamespace({}), undefined);
   const result = await internals.deliverReason(internals.remoteNamespaceOf(modernCtx), "session-1", "（审批同意说明）", "facade", "facade-delivery-test");
   equal("a facade delivers through the resolved namespace", result.mode, "steer");
+}
+
+{
+  const adapterSource = { getSnapshot: () => ({ key: "adapter" }), subscribe: () => () => {} };
+  const legacySource = { getSnapshot: () => ({ key: "legacy" }), subscribe: () => () => {} };
+  equal("currentSessionSourceOf prefers uiSession.adapter.current", internals.currentSessionSourceOf({ adapter: { current: adapterSource }, current: legacySource }), adapterSource);
+  equal("currentSessionSourceOf falls back to uiSession.current", internals.currentSessionSourceOf({ current: legacySource }), legacySource);
+  check("currentSessionSourceOf tolerates missing uiSession", internals.currentSessionSourceOf(undefined) === undefined);
+  const throwingAdapter = {
+    get adapter() {
+      throw new Error("blocked");
+    },
+    current: legacySource,
+  };
+  equal("currentSessionSourceOf falls back when adapter read throws", internals.currentSessionSourceOf(throwingAdapter), legacySource);
+  equal("currentSessionSourceOf accepts a null adapter", internals.currentSessionSourceOf({ adapter: null, current: legacySource }), legacySource);
 }
 
 {

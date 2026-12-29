@@ -4,6 +4,43 @@ All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.4.11] - 2026-12-29
+
+### Changed
+
+- **Verified on DSH 0.4.0-rc.2.** The running runtime reports `0.4.0-rc.2`
+  through `Runtime.getVersion`, and its `app.asar` package manifest agrees. The
+  only upgrade entry for `v0.4.0-rc.2` is the POSIX `0644` new-text-file
+  permission change; the release notes also list the completed/stopped-turn
+  fork-button fix. Neither reaches this plugin's surfaces. Source checks
+  confirmed the `PendingApproval` contract (`kind`, `key`, `toolName`, `callId`,
+  `reason`, `displayReason`, `result`, `answerable`, `answer(outcome)`),
+  `SessionPromptRequest` / `SessionPromptValue`, `useSessionStatus`,
+  `shell.overlay`, `settings.section`, `sidebar.right.pane.tab`,
+  `sidebarRightTabs.register` / `openTabIn`, `uiWorkspace.openSession`,
+  `locale.register` / `bind`, `remote:session` through `ctx.get`,
+  WebServer's default `required` admission (still no
+  `connection.requestRejection`), the `session.v4.jsonl.zstd` generation and
+  the log/turn DOM anchors are unchanged. The plugin's own decoder read the
+  five newest live 0.4.0-rc.2 session logs with 0 bad frames and 0 parse
+  errors; the largest held 164 approvals across 78 turns.
+- **Current-session binding prefers the public adapter.** The overlay, host log
+  panel and sidebar opener now read `uiSession.adapter.current` first and fall
+  back to the legacy `uiSession.current` needed on older DSH lines.
+  `exports.inject` and the service keys it declares are unchanged.
+- `package-lock.json` now carries the same `engines.dsh`
+  (`>=0.2.2-rc.1 <0.5.0`) and `0.4.11` version as `package.json`.
+  Harness 684 → **690 checks** (110 host-side).
+- **Real-machine check after a full restart on DSH 0.4.0-rc.2.** The new DSH
+  processes started after the installed files were written and loaded plugin
+  `0.4.11`. A harmless `pwsh` probe that would only create a marker file in
+  a temporary directory was rejected with the note
+  `探针拒绝，拒绝快捷键同步测试，收到说明快捷键正常`. The marker was not
+  created. The session log recorded `approval/asked` at seq 675, the
+  `agent/inbox/spliced` steering note at seq 676, `approval/decided = rejected`
+  at seq 677, and the rejected `tool/result` at seq 678; the visible
+  `user/message` projection followed at seq 682.
+
 ## [0.4.10] - 2026-12-28
 
 ### Changed

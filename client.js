@@ -11,7 +11,7 @@ window.__ModuleLoader__.load({
 		const MAX_REASON_CHARS = 500;
 		// 0.3.0: shown by the update checker; the harness keeps it in sync with
 		// package.json.
-		const PLUGIN_VERSION = "0.4.10";
+		const PLUGIN_VERSION = "0.4.11";
 		// Settings are persisted per browser. 0.2.0 shipped two allow-side
 		// switches; 0.3.0 adds allow-side delivered notices (on, 3 s) plus an
 		// approval log and update checks (both off).
@@ -768,11 +768,13 @@ window.__ModuleLoader__.load({
 
 		/**
 		 * Subscribe to the main-view session binding exposed by `uiSession`.
-		 * `ctx.uiSession.current` is a binding source: `getSnapshot()` returns the
-		 * binding whose `key` is the displayed session id. That binding is kept by
-		 * the host (publishMain / watchMainRetention are byte-identical on 0.2.1
-		 * and 0.2.2), so it follows session switches.
-		 * @param source - uiSession.current binding source, or undefined
+		 * `currentSessionSourceOf` prefers the renderer-facing
+		 * `uiSession.adapter.current` binding source and falls back to the legacy
+		 * `uiSession.current`. `getSnapshot()` returns the binding whose `key` is
+		 * the displayed session id. That binding is kept by the host (publishMain /
+		 * watchMainRetention are byte-identical on 0.2.1 and 0.2.2), so it follows
+		 * session switches.
+		 * @param source - current-session binding source, or undefined
 		 * @returns {string | undefined} displayed session id
 		 */
 		function useCurrentSessionId(source) {
@@ -788,6 +790,31 @@ window.__ModuleLoader__.load({
 				return binding.key;
 			}, [source]);
 			return React.useSyncExternalStore(subscribe, read, read);
+		}
+
+		/**
+		 * Resolve the current main-view Session binding source. DSH 0.4 exposes
+		 * the renderer-facing binding on `uiSession.adapter.current`; the
+		 * `uiSession.current` property remains as the legacy/private fallback for
+		 * older releases.
+		 * @param uiSession - the uiSession service, if available
+		 * @returns the binding source, or undefined while unavailable
+		 */
+		function currentSessionSourceOf(uiSession) {
+			if (uiSession === undefined || uiSession === null) return undefined;
+			try {
+				const adapter = uiSession.adapter;
+				if (adapter !== undefined && adapter !== null && adapter.current !== undefined && adapter.current !== null) {
+					return adapter.current;
+				}
+			} catch {
+				/* fall through to the legacy binding source */
+			}
+			try {
+				return uiSession.current ?? undefined;
+			} catch {
+				return undefined;
+			}
 		}
 
 		/**
@@ -1617,7 +1644,7 @@ window.__ModuleLoader__.load({
 			const confirmAllow = settings.confirmAllow === true;
 			// uiSession is the service; `.current` is the binding source for the
 			// session shown in the main view.
-			const currentSessionSource = uiSession === undefined || uiSession === null ? undefined : uiSession.current;
+			const currentSessionSource = currentSessionSourceOf(uiSession);
 			const currentSessionId = useCurrentSessionId(currentSessionSource);
 			// Narrow subscriptions: only the visible session's status/title can
 			// change what this panel renders. With many concurrent approvals this
@@ -3936,7 +3963,7 @@ async function revealApproval(turn, callId) {
 			const uiSession = props.uiSession;
 			const uiWorkspace = props.uiWorkspace;
 			const initial = props.initialData;
-			const currentSessionId = useCurrentSessionId(uiSession === undefined || uiSession === null ? undefined : uiSession.current);
+			const currentSessionId = useCurrentSessionId(currentSessionSourceOf(uiSession));
 			const [sessions, setSessions] = React.useState(Array.isArray(initial?.sessions) ? initial.sessions : []);
 			const [sessionId, setSessionId] = React.useState(initial?.sessionId ?? props.initialSessionId ?? logPanelMemory.sessionId);
 			const [status, setStatus] = React.useState(initial === undefined ? "loading" : "ready");
@@ -4552,7 +4579,7 @@ async function revealApproval(turn, callId) {
 							const binding = (() => {
 								if (typeof sessionId === "string" && sessionId !== "") return sessionId;
 								try {
-									const current = ctx.uiSession === undefined || ctx.uiSession === null ? undefined : ctx.uiSession.current;
+									const current = currentSessionSourceOf(ctx.uiSession);
 									const snapshot = current !== undefined && current !== null && typeof current.getSnapshot === "function" ? current.getSnapshot() : undefined;
 									return snapshot !== undefined && snapshot !== null && typeof snapshot.key === "string" ? snapshot.key : undefined;
 								} catch {
@@ -4671,6 +4698,7 @@ async function revealApproval(turn, callId) {
 			zh,
 			en,
 			ApprovalReasonDock,
+			currentSessionSourceOf,
 			deliveredNoticeBlock,
 			// 0.4.0 host log helpers (test surface)
 			hostUrl,
